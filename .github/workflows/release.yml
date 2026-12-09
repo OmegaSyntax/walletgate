@@ -5,17 +5,95 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  zips:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python spec/check_version.py "$GITHUB_REF_NAME"
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build && python -m build python --outdir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  pypi-tools:
+    needs: pypi
+    runs-on: ubuntu-latest
+    environment: pypi-tools
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build && python -m build tools --outdir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  npm:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: node
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - run: npm install -g npm@^11.5.1
+      - id: published
+        run: |
+          if npm view "walletgate@${{ needs.check.outputs.version }}" version > /dev/null 2>&1; then
+            echo "walletgate ${{ needs.check.outputs.version }} is already on npm, skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.skip != 'true'
+        run: npm ci && npm test
+      - if: steps.published.outputs.skip != 'true'
+        run: npm publish --access public
+
+  github-release:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: PHP library zip for hosts without Composer
         run: |
           mkdir -p out/walletgate
-          cp -r php/src php/data php/bin php/autoload.php php/composer.json LICENSE out/walletgate/
+          cp -r php/src php/data php/bin php/autoload.php LICENSE out/walletgate/
           mkdir -p out/walletgate/vendor
           printf '%s\n' '<?php' "require_once __DIR__ . '/../autoload.php';" > out/walletgate/vendor/autoload.php
           (cd out && zip -r ../walletgate-php.zip walletgate)

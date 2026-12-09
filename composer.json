@@ -19,7 +19,7 @@
     "ext-pdo_pgsql": "PostgreSQL store"
   },
   "autoload": {
-    "classmap": ["src/"]
+    "classmap": ["php/src/"]
   },
-  "bin": ["bin/walletgate-check"]
+  "bin": ["php/bin/walletgate-check"]
 }

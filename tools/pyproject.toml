@@ -1,12 +1,13 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "walletgate-tools"
 version = "0.1.0"
 description = "Owner CLI for walletgate: turn your recovery phrase into public keys, sweep paid orders, export keys. Runs on your own computer only."
-license = {text = "MIT"}
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["walletgate>=0.1.0", "bip_utils>=2.9", "eth-account>=0.10", "tronpy>=0.4", "requests>=2"]
 

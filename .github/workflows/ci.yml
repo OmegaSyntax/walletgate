@@ -13,6 +13,27 @@ jobs:
         with:
           python-version: "3.12"
       - run: python spec/sync.py --check
+      - run: python spec/check_version.py
+
+  composer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: gmp, pdo_sqlite
+          tools: composer
+          coverage: none
+      - run: composer validate
+      - name: Install as a dependency and run the cron script
+        run: |
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          composer init -n --name test/app
+          composer config repositories.walletgate "{\"type\": \"path\", \"url\": \"$GITHUB_WORKSPACE\", \"options\": {\"symlink\": false}}"
+          composer require -n "walletgate/walletgate:*@dev"
+          printf '%s\n' '<?php' 'return new Walletgate\Gateway(["addresses" => ["ton" => "UQAzWZa6nM5mJev91wGc7VCSfBoIsYRqKJpV78N8Add9-RKY"], "store" => new Walletgate\MemoryStore()]);' > walletgate.php
+          vendor/bin/walletgate-check -v walletgate.php
 
   python:
     runs-on: ubuntu-latest

@@ -9,7 +9,7 @@
   "engines": {"node": ">=18"},
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "prepublishOnly": "npm run build",
+    "prepack": "npm run build",
     "test": "tsc -p tsconfig.test.json && node --test build/test/*.test.js"
   },
   "keywords": ["crypto", "payments", "bitcoin", "usdt", "usdc", "ton", "tron", "xpub", "self-custody"],

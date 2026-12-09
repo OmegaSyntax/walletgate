@@ -142,14 +142,14 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
 ## Repository
 
 ```
-spec/      SPEC.md, chains.json (single source of truth), vectors.json, sync.py, make_vectors.py
+spec/      SPEC.md, chains.json (single source of truth), vectors.json, sync.py, make_vectors.py, check_version.py
 python/    pip package `walletgate` (no dependencies; pymongo/psycopg/pymysql optional)
 node/      npm package `walletgate` (TypeScript, Node 18+, no native addons)
-php/       Composer package `walletgate/walletgate` (PHP 8.1+, gmp or bcmath)
+php/       Composer package `walletgate/walletgate` (PHP 8.1+, gmp or bcmath; composer.json is at the repo root)
 widget/    dependency-free checkout widget with QR code
 tools/     owner CLI `walletgate-tools` (setup, keys, sweep)
 examples/  aiogram, FastAPI, Flask, Express, Next.js, plain PHP, Laravel, WooCommerce
-docs/      SETUP.md, TROUBLESHOOTING.md, one page per framework
+docs/      SETUP.md, TROUBLESHOOTING.md, RELEASING.md, one page per framework
 ```
 
 Tests:

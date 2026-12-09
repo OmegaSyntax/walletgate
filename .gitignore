@@ -10,7 +10,7 @@ dist/
 *.db
 *.db-wal
 *.db-shm
-php/vendor/
+vendor/
 composer.lock
 .env
 walletgate-data/
