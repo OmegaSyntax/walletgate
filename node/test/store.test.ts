@@ -1,10 +1,13 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MemoryStore, MongoStore, mysqlStore, Order, postgresStore, sqliteStore, Store } from "../src/store";
 import { TagTaken } from "../src/errors";
+
+const closers: (() => Promise<unknown>)[] = [];
+after(() => Promise.all(closers.map((close) => close())));
 
 const makers: [string, () => Promise<Store | null>][] = [
   ["memory", async () => new MemoryStore()],
@@ -18,17 +21,22 @@ const makers: [string, () => Promise<Store | null>][] = [
   ["postgres", async () => {
     if (!process.env.SELFPAY_TEST_POSTGRES) return null;
     const { Pool } = require("pg");
-    return postgresStore(new Pool({ connectionString: process.env.SELFPAY_TEST_POSTGRES }), `n${Date.now()}_`);
+    const pool = new Pool({ connectionString: process.env.SELFPAY_TEST_POSTGRES });
+    closers.push(() => pool.end());
+    return postgresStore(pool, `n${Date.now()}_`);
   }],
   ["mysql", async () => {
     if (!process.env.SELFPAY_TEST_MYSQL) return null;
-    return mysqlStore(require("mysql2/promise").createPool(process.env.SELFPAY_TEST_MYSQL), `n${Date.now()}_`);
+    const pool = require("mysql2/promise").createPool(process.env.SELFPAY_TEST_MYSQL);
+    closers.push(() => pool.end());
+    return mysqlStore(pool, `n${Date.now()}_`);
   }],
   ["mongo", async () => {
     if (!process.env.SELFPAY_TEST_MONGO) return null;
     const { MongoClient } = require("mongodb");
     const client = new MongoClient(process.env.SELFPAY_TEST_MONGO);
     await client.connect();
+    closers.push(() => client.close());
     return new MongoStore(client.db("selfpay_test"), `n${Date.now()}_`);
   }],
 ];

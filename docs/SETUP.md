@@ -21,7 +21,7 @@ only ever holds *public* keys: it can make addresses but can never spend.
   A new wallet just for the shop is best. An everyday wallet works too: selfpay never hands out an address that has
   already received money.
 - **A computer you trust** for the one-time setup (your own computer, not the server).
-- **Python 3.9 or newer** on that computer, for the owner tool:
+- **Python 3.10 or newer** on that computer, for the owner tool:
   - Windows: install from python.org and tick "Add python.exe to PATH".
   - macOS: `brew install python` or the python.org installer.
   - Linux: usually installed; otherwise `sudo apt install python3 python3-pip`.
