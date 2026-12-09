@@ -1,0 +1,117 @@
+{
+  "amounts": [
+    {"usd": "4", "rate": null, "places": 2, "decimals": 6, "amount": "4.00", "units": "4000000"},
+    {"usd": "4", "rate": null, "places": 2, "decimals": 18, "amount": "4.00", "units": "4000000000000000000"},
+    {"usd": "0.5", "rate": null, "places": 2, "decimals": 6, "amount": "0.50", "units": "500000"},
+    {"usd": "4.999", "rate": null, "places": 2, "decimals": 6, "amount": "5.00", "units": "5000000"},
+    {"usd": "4", "rate": "1433.835", "places": 6, "decimals": 18, "amount": "0.002790", "units": "2790000000000000"},
+    {"usd": "9.99", "rate": "0.06036", "places": 3, "decimals": 18, "amount": "165.507", "units": "165507000000000000000"},
+    {"usd": "1", "rate": "48070.96", "places": 8, "decimals": 8, "amount": "0.00002081", "units": "2081"},
+    {"usd": "1", "rate": "1e-4", "places": 2, "decimals": 6, "amount": "10000.00", "units": "10000000000"},
+    {"usd": "12", "rate": "3", "places": 3, "decimals": 9, "amount": "4.000", "units": "4000000000"},
+    {"usd": "10", "rate": "3", "places": 3, "decimals": 9, "amount": "3.334", "units": "3334000000"}
+  ],
+  "enough": [
+    {"units": "4000000", "tolerance": "1", "enough": "3960000"},
+    {"units": "4000000", "tolerance": "0", "enough": "4000000"},
+    {"units": "4000000", "tolerance": "0.5", "enough": "3980000"},
+    {"units": "4000000", "tolerance": "0.015", "enough": "3999600"},
+    {"units": "4000000", "tolerance": "75", "enough": "2000000"},
+    {"units": "4000000000000000001", "tolerance": "1", "enough": "3960000000000000001"},
+    {"units": "999", "tolerance": "1", "enough": "990"}
+  ],
+  "remaining": [
+    {"units": "4000000", "received": "2000001", "decimals": 6, "places": 2, "remaining": "2.00"},
+    {"units": "4000000", "received": "1999999", "decimals": 6, "places": 2, "remaining": "2.01"},
+    {"units": "2790000000000000", "received": "1000000000000000", "decimals": 18, "places": 6, "remaining": "0.001790"}
+  ],
+  "display": [
+    {"units": "2000000", "decimals": 6, "amount": "2"},
+    {"units": "2500000", "decimals": 6, "amount": "2.5"},
+    {"units": "0", "decimals": 6, "amount": "0"},
+    {"units": "1", "decimals": 18, "amount": "0.000000000000000001"},
+    {"units": "123456789000000000000", "decimals": 18, "amount": "123.456789"}
+  ],
+  "memo_match": [
+    {"memo": "12345678", "comment": "12345678", "match": true},
+    {"memo": "12345678", "comment": " 12345678 ", "match": true},
+    {"memo": "12345678", "comment": "#12345678", "match": true},
+    {"memo": "12345678", "comment": "Order 1234 5678", "match": true},
+    {"memo": "12345678", "comment": "123456789", "match": false},
+    {"memo": "12345678", "comment": "1234567", "match": false},
+    {"memo": "12345678", "comment": "12345678 plan 2", "match": false},
+    {"memo": "12345678", "comment": "", "match": false},
+    {"memo": "", "comment": "", "match": false}
+  ],
+  "lifecycle": {
+    "order_minutes": 120,
+    "tolerance": "1",
+    "units": "4000000",
+    "scenarios": [
+      {"name": "paid after confirmations", "steps": [
+        {"t": 60, "total": "4000000", "confirmed": "0", "status": "confirming", "events": ["detected"]},
+        {"t": 90, "total": "4000000", "confirmed": "0", "status": "confirming", "events": []},
+        {"t": 120, "total": "4000000", "confirmed": "4000000", "status": "done", "events": ["paid"]},
+        {"t": 150, "total": "4000000", "confirmed": "4000000", "status": "done", "events": []}
+      ]},
+      {"name": "paid and confirmed at once", "steps": [
+        {"t": 60, "total": "4000000", "confirmed": "4000000", "status": "done", "events": ["paid"]}
+      ]},
+      {"name": "overpaid", "steps": [
+        {"t": 60, "total": "5000000", "confirmed": "5000000", "status": "done", "events": ["paid"]}
+      ]},
+      {"name": "inside tolerance", "steps": [
+        {"t": 60, "total": "3960000", "confirmed": "3960000", "status": "done", "events": ["paid"]}
+      ]},
+      {"name": "short at expiry goes to review, then rejected", "steps": [
+        {"t": 60, "total": "3959999", "confirmed": "3959999", "status": "waiting", "events": ["partial"], "remaining": "0.05"},
+        {"t": 7201, "total": "3959999", "confirmed": "3959999", "status": "review", "events": ["review"]},
+        {"t": 7300, "action": "reject", "status": "rejected", "events": []}
+      ]},
+      {"name": "partial then the rest", "steps": [
+        {"t": 60, "total": "1000000", "confirmed": "0", "status": "waiting", "events": ["partial"], "remaining": "3.00"},
+        {"t": 70, "total": "1000000", "confirmed": "1000000", "status": "waiting", "events": []},
+        {"t": 80, "total": "3000000", "confirmed": "1000000", "status": "waiting", "events": ["partial"], "remaining": "1.00"},
+        {"t": 90, "action": "cancel", "result": false, "status": "waiting", "events": []},
+        {"t": 120, "total": "4000000", "confirmed": "4000000", "status": "done", "events": ["paid"]}
+      ]},
+      {"name": "nothing paid expires", "steps": [
+        {"t": 7199, "total": "0", "confirmed": "0", "status": "waiting", "events": []},
+        {"t": 7201, "total": "0", "confirmed": "0", "status": "expired", "events": ["expired"]},
+        {"t": 7300, "total": "0", "confirmed": "0", "status": "expired", "events": []}
+      ]},
+      {"name": "late stablecoin payment is accepted", "steps": [
+        {"t": 7201, "total": "0", "confirmed": "0", "status": "expired", "events": ["expired"]},
+        {"t": 8000, "total": "4000000", "confirmed": "0", "status": "confirming", "events": ["detected"], "late": true},
+        {"t": 8100, "total": "4000000", "confirmed": "4000000", "status": "done", "events": ["paid"], "late": true}
+      ]},
+      {"name": "late volatile payment goes to review", "stable": false, "steps": [
+        {"t": 7201, "total": "0", "confirmed": "0", "status": "expired", "events": ["expired"]},
+        {"t": 8000, "total": "4000000", "confirmed": "4000000", "status": "review", "events": ["review"]},
+        {"t": 8100, "action": "approve", "status": "approved", "events": ["paid"]}
+      ]},
+      {"name": "late short payment goes to review", "steps": [
+        {"t": 7201, "total": "0", "confirmed": "0", "status": "expired", "events": ["expired"]},
+        {"t": 8000, "total": "2000000", "confirmed": "2000000", "status": "review", "events": ["review"]}
+      ]},
+      {"name": "too late is ignored", "steps": [
+        {"t": 7201, "total": "0", "confirmed": "0", "status": "expired", "events": ["expired"]},
+        {"t": 266401, "total": "4000000", "confirmed": "4000000", "status": "expired", "events": []}
+      ]},
+      {"name": "cancelled then paid anyway", "steps": [
+        {"t": 10, "action": "cancel", "result": true, "status": "cancelled", "events": []},
+        {"t": 100, "total": "4000000", "confirmed": "4000000", "status": "done", "events": ["paid"], "late": true}
+      ]},
+      {"name": "stuck unconfirmed goes to review", "steps": [
+        {"t": 60, "total": "4000000", "confirmed": "0", "status": "confirming", "events": ["detected"]},
+        {"t": 172860, "total": "4000000", "confirmed": "0", "status": "confirming", "events": []},
+        {"t": 172861, "total": "4000000", "confirmed": "0", "status": "review", "events": ["review"]}
+      ]},
+      {"name": "handler failure goes to review, approve retries", "handler": "fail", "steps": [
+        {"t": 60, "total": "4000000", "confirmed": "4000000", "status": "review", "events": ["paid", "review"]},
+        {"t": 100, "handler": "ok", "action": "approve", "status": "approved", "events": ["paid"]},
+        {"t": 110, "action": "approve", "result": false, "status": "approved", "events": []}
+      ]}
+    ]
+  }
+}

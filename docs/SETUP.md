@@ -1,0 +1,242 @@
+# Merchant setup guide
+
+This guide is for the owner of a shop, site or bot. You don't need to know how selfpay works inside. Follow the steps
+in order; every command can be copied as it is.
+
+How it works in one paragraph: the customer picks a coin and gets **an address from your own wallet** (or your
+wallet address plus a short memo) and the exact amount. Your app reads the public blockchain, and once the payment has
+enough confirmations it tells your code, which delivers the order. The money goes straight to your wallet. Your server
+only ever holds *public* keys: it can make addresses but can never spend.
+
+## 1. What you need
+
+- **A wallet app with a 12- or 24-word recovery phrase.** Good choices per chain:
+  - most chains in one app: Trust Wallet or Exodus
+  - EVM chains (BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Ethereum, …): MetaMask or Rabby
+  - TRON: TronLink
+  - Bitcoin: Sparrow or Electrum
+  - Litecoin: Electrum-LTC
+  - TON: Tonkeeper or MyTonWallet
+
+  A new wallet just for the shop is best. An everyday wallet works too: selfpay never hands out an address that has
+  already received money.
+- **A computer you trust** for the one-time setup (your own computer, not the server).
+- **Python 3.9 or newer** on that computer, for the owner tool:
+  - Windows: install from python.org and tick "Add python.exe to PATH".
+  - macOS: `brew install python` or the python.org installer.
+  - Linux: usually installed; otherwise `sudo apt install python3 python3-pip`.
+- **Your bot's or site's code**, in Python, Node.js or PHP (including WordPress/WooCommerce).
+
+Never put the recovery words on the server, in a chat, or in a file. selfpay refuses them anyway.
+
+## 2. Choose your chains
+
+| chain | coins | fee for the customer | confirmed in | money lands | advice |
+|---|---|---|---|---|---|
+| TRON (TRC20) | USDT, TRX | ~$1–2 (exchanges) | ~1 min | order address, sweep later | the most common way to send USDT; sweeping costs TRX (see step 9) |
+| BNB Smart Chain | USDT, USDC, BNB | cents | ~1 min | order address, sweep later | cheap, popular on Binance |
+| Polygon | USDT, USDC, POL | cents | ~2 min | order address, sweep later | cheap |
+| Base | USDC, ETH | cents | ~1 min | order address, sweep later | cheap, popular on Coinbase |
+| Arbitrum, Optimism | USDC, USDT, ETH | cents | ~1 min | order address, sweep later | cheap |
+| Avalanche, Sonic, Celo, Linea, ZKsync, Scroll, Mantle, Unichain, World Chain, Gnosis | USDC / USDT / native | cents | <1 min | order address, sweep later | turn on only if your customers ask |
+| Ethereum (ERC20) | USDT, USDC, ETH | dollars | ~3 min | order address, sweep later | expensive for small amounts |
+| Litecoin | LTC | cents | ~5 min | your wallet (restore the words) | cheap and simple |
+| Bitcoin | BTC | dollars | 10–30 min | your wallet (restore the words) | slow and costly for small amounts |
+| TON | TON, USDT | cents | ~1 min | your wallet directly | needs a memo, see step 3 |
+
+For small amounts offer TRON, BNB Chain, Polygon, Base, Arbitrum or TON. A chain is only offered when its key or
+address is set, and you can choose the order customers see (step 6).
+
+## 3. Prepare tag-chain wallets once
+
+Only for the chains you enable that use one address plus a memo:
+
+- **TON**: nothing to prepare. Use your own wallet address (Tonkeeper, MyTonWallet), **never** an exchange deposit
+  address. TON USDT arrives in the same wallet.
+
+Solana, XRP, Stellar, Algorand and Hedera need account activation and token opt-ins. They are planned for a later
+release, and this section will cover them.
+
+## 4. Run the owner tool on your own computer
+
+Install it once:
+
+```bash
+pip install selfpay-tools
+```
+
+(On macOS/Linux use `pip3` if `pip` is not found. From a clone of this repository: `pip install -r tools/requirements.txt`
+then run `python tools/selfpay_wallet/cli.py setup`.)
+
+Then run:
+
+```bash
+selfpay-wallet setup
+```
+
+1. It asks for your recovery phrase (typing is hidden) and the passphrase if your wallet has one (most don't: just
+   press Enter).
+2. **Bitcoin and Litecoin**: it lists the first address of each address type (Native SegWit `bc1q…`, Taproot `bc1p…`,
+   Nested SegWit `3…`, Legacy `1…`). Open your wallet app's Receive screen and type the number of the one it shows.
+   If none matches, **paste the address your app shows** and the tool searches your wallet for it: other account
+   numbers, both coin types Litecoin apps use, and the Litewallet/BRD layout. Apps that move to a new address after
+   every payment are fine: the tool finds where you are and tells you.
+   - If it says "change address", you copied from a transaction, not from the Receive screen.
+   - Litecoin `ltcmweb1…` addresses are private MWEB addresses that nobody can watch; paste the normal one.
+   - Type `0` to skip a coin.
+3. **EVM chains and TRON**: nothing to choose. Every EVM chain uses the same key and the same address as MetaMask/Trust
+   Wallet account 1.
+4. **TON**: pick the address your TON app shows (W5 or V4), or paste it.
+
+It ends by printing a block like this:
+
+```
+SELFPAY_BTC_KEY=p2wpkh:zpub6r…
+SELFPAY_LTC_KEY=p2wpkh:zpub6r…
+SELFPAY_EVM_KEY=xpub6D…
+SELFPAY_TRON_KEY=xpub6D…
+SELFPAY_TON_ADDRESS=UQ…
+```
+
+and a table with the **first address** of each coin. Keep that table: you'll compare it in step 8.
+
+## 5. Install the library in your app
+
+| your app | command |
+|---|---|
+| Python (aiogram, FastAPI, Flask, Django) | `pip install selfpay` |
+| Node.js (grammY, Telegraf, discord.js, Express, Next.js) | `npm install selfpay` |
+| PHP, Laravel | `composer require selfpay/selfpay` |
+| shared hosting without Composer | upload the release zip `selfpay-php.zip` and `require 'selfpay/autoload.php';` |
+| WordPress / WooCommerce | upload the release zip `selfpay-woocommerce.zip` as a plugin |
+
+## 6. Configure
+
+Paste the block from step 4 into your server's environment: a `.env` file, your host's "Environment variables" page,
+`SetEnv` lines in `.htaccess`, or the plugin's settings page in WordPress. Then, all optional:
+
+| setting | what it does | default |
+|---|---|---|
+| `SELFPAY_STORE` | where orders live: `sqlite:///path/selfpay.db`, `mysql://user:pass@host/db`, `postgresql://user:pass@host/db`, `mongodb://host/db` | `sqlite:selfpay.db` in the working folder |
+| `SELFPAY_CHAINS` | which chains to offer and in what order, e.g. `tron bsc polygon base ton` | every chain with a key |
+| `SELFPAY_COINS` | only these coins, e.g. `usdttrc usdtbep usdcbase ton` | all coins on those chains |
+| `SELFPAY_ORDER_MINUTES` | time to pay | `120` |
+| `SELFPAY_TOLERANCE_PERCENT` | how much short still counts (exchange fees) | `1` |
+| `SELFPAY_TRONGRID_API_KEY`, `SELFPAY_TONCENTER_API_KEY` | free keys from trongrid.io / toncenter.com if checks get rate-limited | none |
+| `SELFPAY_<CHAIN>_API` | your own node(s) instead of the public ones, space-separated, e.g. `SELFPAY_BSC_API` | public endpoints |
+| `SELFPAY_<CHAIN>_CONFIRMATIONS` | blocks to wait, e.g. `SELFPAY_BTC_CONFIRMATIONS=2` | per chain |
+
+Keep the SQLite file outside your public web folder. Use MySQL, PostgreSQL or MongoDB when more than one server runs
+your app, and on serverless platforms (Vercel, Lambda), which have no lasting disk.
+
+## 7. Wire it in
+
+Create an order when the customer taps "Pay" or checks out, show the amount, address, memo and QR (or drop in the
+widget from `/widget`), deliver in the paid handler, and keep the watcher running.
+
+**Python**
+
+```python
+from selfpay import Gateway
+
+gateway = Gateway.from_env()
+
+@gateway.on_paid
+def deliver(order):
+    activate_plan(order["customer_id"], order["ref"])
+
+order = gateway.create_order(usd=4, coin="usdttrc", ref="plan-month", customer_id=user_id)
+gateway.start()
+```
+
+For asyncio bots (aiogram), use `asyncio.create_task(gateway.run())` and `await gateway.acreate_order(...)`.
+
+**Node.js**
+
+```js
+const { Gateway } = require("selfpay");
+const gateway = Gateway.fromEnv();
+gateway.onPaid(async (order) => activatePlan(order.customer_id, order.ref));
+const order = await gateway.createOrder({ usd: 4, coin: "usdttrc", ref: "plan-month", customerId: userId });
+gateway.start();
+```
+
+On Vercel or other serverless hosts, skip `start()` and call `gateway.checkDue()` from a cron route every minute.
+
+**PHP** (shared hosting): a file `selfpay.php` that builds the gateway, registers `onPaid` and ends with
+`return $gateway;` (see `examples/php/checkout`). The checkout page's status endpoint calls `$gateway->checkOrder($id)`,
+and a cron job checks everything else. In cPanel > Cron Jobs, "Once per minute":
+
+```
+php /home/YOU/public_html/vendor/bin/selfpay-check /home/YOU/public_html/selfpay.php
+```
+
+Laravel: `Schedule::call(fn () => app(Gateway::class)->checkDue())->everyMinute();` in `routes/console.php`.
+WordPress: the plugin uses WP-Cron; see `examples/php/wordpress` for a real cron line on quiet shops.
+
+**Never block** a bot's button tap or a web request waiting for order creation: it can take a few seconds (price
+lookup and the used-address check). Answer the tap or show "Preparing your payment…" first.
+
+## 8. Check before going live
+
+1. Run the self-check: `gateway.self_check()` (Python), `gateway.selfCheck()` (Node.js/PHP), or open the plugin's
+   settings page in WordPress. Each address it lists **must be the first address of that coin in your wallet app**,
+   the same as the table from step 4. If setup said your app had moved on to a newer address, compare with the one
+   your app showed first.
+2. If one doesn't match, **don't take payments on that chain** until it does (wrong address type, wrong account, or a
+   passphrase you forgot). Run setup again and paste the address from your app.
+3. Make one small real payment on each chain you enable (for example $1 of USDT on TRON) and watch the order go
+   `waiting → confirming → paid`.
+
+## 9. Getting the money
+
+Each order on an address-per-order chain has its own address (wallet index 1, 2, 3, …; index 0 is your main address).
+
+- **TON**: nothing to do, payments land in your wallet.
+- **Bitcoin and Litecoin**: restore the same words in Sparrow or Electrum (BTC) / Electrum-LTC (LTC), choosing BIP39
+  and the same address type as in setup, then raise the gap limit to a few hundred (Electrum: Console,
+  `wallet.change_gap_limit(500)`; Sparrow: Settings > Gap limit). Unpaid orders leave unused addresses, and the gap
+  limit makes the app look past them. All payments then show as one balance. `selfpay-wallet keys btc 5 --type p2wpkh`
+  prints a single address's key if you prefer Electrum's sweep.
+- **EVM chains and TRON**: `selfpay-wallet sweep <chain>` shows what it would collect into your main address, for
+  example `selfpay-wallet sweep bsc --store sqlite:///path/selfpay.db`, or `--from paid.json` with the output of
+  `gateway.export_paid("bsc")` saved as JSON. Add `--go` to send. Keep a little of the chain's own coin on the main
+  address for gas (BNB on BSC, POL on Polygon, ETH on Base/Arbitrum/Optimism/Ethereum, TRX on TRON). Sweeps on BSC,
+  Polygon, Base, Arbitrum, Optimism and the other L2s cost cents (the tool adds the L1 data fee where a chain charges
+  one); Ethereum costs dollars. **A TRON USDT sweep burns roughly 7–14 TRX per address**, so on TRON let small payments
+  add up, or offer cheaper chains for small plans.
+
+## 10. When it needs you
+
+These payments go to **review** instead of completing by themselves:
+
+- short payments still short when the time runs out,
+- late payments in a non-stable coin (the price may have moved) or short late payments,
+- payments seen but not confirmed within 2 days,
+- payments whose delivery (your `on_paid` code) failed.
+
+Your app gets an `on_review` event; list them with `gateway.reviews()`. `approve(id)` marks it approved and calls your
+`on_paid` again to deliver; `reject(id)` closes it (refund the customer yourself if needed). Show these in your admin
+page or send them to yourself in a message.
+
+What to tell customers (the widget already says most of it):
+
+- On TON, add the memo exactly. A payment without it reaches your wallet but can't be matched; the customer has to
+  contact you.
+- Exchanges deduct a withdrawal fee: the amount that **arrives** must be at least the price (1% short is accepted by
+  default).
+- Exchanges sometimes delay withdrawals. A full stablecoin payment that arrives late is still accepted for 3 days.
+
+## 11. Security and backups
+
+- The server holds only public keys and addresses. A leak can't steal money, but it lets anyone see your wallet's
+  addresses and balances, so keep the `.env` private.
+- Keep the recovery phrase offline. selfpay never asks for it on the server.
+- Back up the store. It holds the address counter and the order history. If it's lost, new orders still skip used
+  addresses (they are checked on-chain), but the record of paid orders is gone, and the sweep tool needs `--indexes`.
+
+## 12. Troubleshooting
+
+See [TROUBLESHOOTING.md](TROUBLESHOOTING.md): addresses that don't match the app, "can't check the chain, order
+refused", TronGrid 429 errors, payments sent to an exchange deposit address or without a memo, and WordPress cron
+not running.

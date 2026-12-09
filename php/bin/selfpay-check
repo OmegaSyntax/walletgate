@@ -1,0 +1,33 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+foreach ([__DIR__ . '/../../../autoload.php', __DIR__ . '/../vendor/autoload.php', __DIR__ . '/../autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require_once $autoload;
+        break;
+    }
+}
+
+$files = array_values(array_filter(array_slice($argv, 1), fn ($a) => !str_starts_with($a, '-')));
+$bootstrap = $files[0] ?? (getenv('SELFPAY_BOOTSTRAP') ?: getcwd() . '/selfpay.php');
+if (!is_file($bootstrap)) {
+    fwrite(STDERR, "selfpay-check: give the file that returns your configured Gateway, e.g.\n"
+        . "  php vendor/bin/selfpay-check /home/you/site/selfpay.php\n"
+        . "That file builds the gateway, registers onPaid, and ends with: return \$gateway;\n");
+    exit(2);
+}
+$gateway = require $bootstrap;
+if (!$gateway instanceof Selfpay\Gateway) {
+    fwrite(STDERR, "selfpay-check: $bootstrap must end with: return \$gateway;\n");
+    exit(2);
+}
+$lock = fopen(sys_get_temp_dir() . '/selfpay-check-' . md5(realpath($bootstrap)) . '.lock', 'c');
+if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
+    exit(0);
+}
+$checked = $gateway->checkDue();
+if (in_array('-v', $argv, true)) {
+    echo "checked $checked orders\n";
+}

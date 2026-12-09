@@ -1,0 +1,30 @@
+# selfpay for Node.js
+
+Self-custody crypto payments inside your bot or web app. No payment server, no provider, no custody:
+each order gets an address from your own wallet's public key (or your wallet address plus a memo), and
+selfpay reads the public blockchain to see when it is paid. Node 18+, no native addons.
+
+```bash
+npm install selfpay
+```
+
+```js
+const { Gateway } = require("selfpay");
+
+const gateway = Gateway.fromEnv();
+gateway.onPaid(async (order) => {
+  console.log("paid", order.id, order.ref);
+});
+
+const order = await gateway.createOrder({ usd: 4, coin: "usdttrc", ref: "user42:plan-month", customerId: "42" });
+console.log(order.amount, order.symbol, "to", order.address, order.memo ?? "");
+
+gateway.start();
+```
+
+Serverless (Vercel, Lambda): skip `start()` and call `await gateway.checkDue()` from a cron route.
+
+Store: `SELFPAY_STORE=sqlite:selfpay.db` (Node 22.13+ built-in SQLite, or install `better-sqlite3`),
+`postgresql://…` (install `pg`), `mysql://…` (install `mysql2`), `mongodb://…` (install `mongodb`), or `memory:` for tests.
+
+Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/selfpay

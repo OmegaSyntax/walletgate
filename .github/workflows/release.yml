@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  zips:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP library zip for hosts without Composer
+        run: |
+          mkdir -p out/selfpay
+          cp -r php/src php/data php/bin php/autoload.php php/composer.json LICENSE out/selfpay/
+          mkdir -p out/selfpay/vendor
+          printf '%s\n' '<?php' "require_once __DIR__ . '/../autoload.php';" > out/selfpay/vendor/autoload.php
+          (cd out && zip -r ../selfpay-php.zip selfpay)
+      - name: WooCommerce plugin zip
+        run: |
+          mkdir -p plugin
+          cp -r examples/php/wordpress/selfpay-woocommerce plugin/
+          mkdir -p plugin/selfpay-woocommerce/lib
+          cp -r php/src php/data php/autoload.php plugin/selfpay-woocommerce/lib/
+          cp widget/selfpay-widget.js LICENSE plugin/selfpay-woocommerce/
+          (cd plugin && zip -r ../selfpay-woocommerce.zip selfpay-woocommerce)
+      - run: gh release create "$GITHUB_REF_NAME" selfpay-php.zip selfpay-woocommerce.zip widget/selfpay-widget.js --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python spec/sync.py --check
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest bip_utils
+      - run: pytest -q python/tests
+
+  tools-and-widget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install pytest -r tools/requirements.txt zxing-cpp numpy
+      - run: pytest -q tools/tests widget/test_qr.py
+
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["18", "20", "22", "24"]
+    defaults:
+      run:
+        working-directory: node
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.1", "8.2", "8.3", "8.4"]
+        math: ["gmp", "bcmath"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ${{ matrix.math == 'gmp' && 'gmp, bcmath, pdo_sqlite, curl' || 'bcmath, :gmp, pdo_sqlite, curl' }}
+          coverage: none
+      - run: php php/tests/run.php | tee out.txt
+      - run: grep -q ", ${{ matrix.math }}:" out.txt
+
+  stores:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: selfpay
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: selfpay
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -proot" --health-interval 5s --health-retries 20
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    env:
+      SELFPAY_TEST_POSTGRES: postgresql://postgres:postgres@127.0.0.1:5432/selfpay
+      SELFPAY_TEST_MYSQL: mysql://root:root@127.0.0.1:3306/selfpay
+      SELFPAY_TEST_MONGO: mongodb://127.0.0.1:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest "psycopg[binary]" pymysql pymongo
+      - run: pytest -q python/tests/test_store.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - working-directory: node
+        run: npm ci && npm install --no-save pg mysql2 mongodb && npm test
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: gmp, pdo_sqlite, pdo_mysql, pdo_pgsql
+          coverage: none
+      - run: php php/tests/run.php --filter=stores

@@ -1,0 +1,25 @@
+{
+  "name": "selfpay/selfpay",
+  "description": "Self-custody crypto payments for PHP sites, Laravel and WordPress: addresses from your own wallet's public keys, payments read from public blockchains, no payment server",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["crypto", "payments", "bitcoin", "usdt", "usdc", "ton", "tron", "xpub", "self-custody", "woocommerce"],
+  "homepage": "https://github.com/OmegaSyntax/selfpay",
+  "require": {
+    "php": ">=8.1",
+    "ext-json": "*",
+    "ext-pdo": "*"
+  },
+  "suggest": {
+    "ext-gmp": "faster maths (bcmath works too)",
+    "ext-bcmath": "maths when gmp is not available",
+    "ext-curl": "HTTP requests (falls back to streams, which need ext-openssl for https)",
+    "ext-pdo_sqlite": "the default SQLite store",
+    "ext-pdo_mysql": "MySQL / MariaDB store",
+    "ext-pdo_pgsql": "PostgreSQL store"
+  },
+  "autoload": {
+    "classmap": ["src/"]
+  },
+  "bin": ["bin/selfpay-check"]
+}
