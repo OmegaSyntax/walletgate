@@ -7,30 +7,30 @@ from decimal import Decimal
 from pathlib import Path
 
 try:
-    import selfpay
+    import walletgate
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "python"))
-    import selfpay
+    import walletgate
 
 import requests
 from bip_utils import (Bip32Slip10Ed25519, Bip32Slip10Secp256k1, Bip39MnemonicValidator, Bip39SeedGenerator, Bip44,
                        Bip44Changes, Bip44Coins, Bip49, Bip49Coins, Bip84, Bip84Coins, Bip86, Bip86Coins, TonAddrEncoder,
                        TonAddrVersions)
 
-from selfpay import CHAINS, COINS
-from selfpay import _crypto as c
-from selfpay import keys as hd
-from selfpay.chains import FAMILIES
+from walletgate import CHAINS, COINS
+from walletgate import _crypto as c
+from walletgate import keys as hd
+from walletgate.chains import FAMILIES
 
-USAGE = """Owner tool for selfpay. Run it on YOUR OWN computer, never on the server: it asks for your recovery phrase.
+USAGE = """Owner tool for walletgate. Run it on YOUR OWN computer, never on the server: it asks for your recovery phrase.
 
-  selfpay-wallet setup
+  walletgate-tools setup
       Turns your 12/24 words into the PUBLIC keys and addresses the server needs and prints a ready .env block.
 
-  selfpay-wallet sweep <chain> [--to ADDRESS] [--go] [--store URL | --from export.json | --indexes N ...]
+  walletgate-tools sweep <chain> [--to ADDRESS] [--go] [--store URL | --from export.json | --indexes N ...]
       Moves money from paid order addresses into your main address (index 0). Dry run unless --go.
 
-  selfpay-wallet keys btc|ltc|evm|tron INDEX [INDEX ...] [--type p2wpkh]
+  walletgate-tools keys btc|ltc|evm|tron INDEX [INDEX ...] [--type p2wpkh]
       Prints the private keys of single order addresses (Electrum import format for BTC/LTC).
 """
 
@@ -194,7 +194,7 @@ def cmd_setup(args):
     wallets += [Wallet(seed, "evm"), Wallet(seed, "tron")]
     evm_chains = ", ".join(ch.name for ch in CHAINS.values() if ch.family == "evm")
     print(f"\nEVM chains need nothing to choose: {evm_chains}")
-    print("all share one key and the same address (SELFPAY_EVM_KEY below). TRON has one standard address too.")
+    print("all share one key and the same address (WALLETGATE_EVM_KEY below). TRON has one standard address too.")
     for wallet in wallets:
         if hd.AccountKey(wallet.setting, wallet.family).address(0) != wallet.address(0):
             sys.exit(f"Self-check failed for {wallet.family}. Don't use these keys and report the problem.")
@@ -205,7 +205,7 @@ def cmd_setup(args):
     for wallet in wallets:
         print(f"{FAMILIES[wallet.family]['env']}={wallet.setting}")
     if ton_address:
-        print(f"SELFPAY_TON_ADDRESS={ton_address}")
+        print(f"WALLETGATE_TON_ADDRESS={ton_address}")
     print("\nAfter deploying, run the self-check (gateway.self_check() or the admin page). It must show exactly")
     print("these addresses, which are also the FIRST address of each coin in your wallet app. Keep this table:\n")
     for wallet in wallets:
@@ -241,7 +241,7 @@ def load_targets(args, chain, wallet):
     if args.from_file:
         rows = json.loads(Path(args.from_file).read_text("utf-8"))
     else:
-        store = selfpay.open_store(args.store)
+        store = walletgate.open_store(args.store)
         rows = [
             {"index": o["index"], "address": o["address"], "account": o["account"]}
             for o in store.find(None, network=chain, limit=1_000_000)
@@ -432,7 +432,7 @@ def cmd_sweep(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="selfpay-wallet", description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(prog="walletgate-tools", description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("setup", help="print the public keys and addresses for the server")
     keys = sub.add_parser("keys", help="print the private key of order addresses")
@@ -442,7 +442,7 @@ def main(argv=None):
     sweep = sub.add_parser("sweep", help="collect paid orders into your main address")
     sweep.add_argument("chain")
     sweep.add_argument("--to", help="send here instead of your main address (index 0)")
-    sweep.add_argument("--store", help="the store URL your app uses, e.g. sqlite:///selfpay.db (default: SELFPAY_STORE)")
+    sweep.add_argument("--store", help="the store URL your app uses, e.g. sqlite:///walletgate.db (default: WALLETGATE_STORE)")
     sweep.add_argument("--from", dest="from_file", help="a JSON file from gateway.export_paid(chain)")
     sweep.add_argument("--indexes", nargs="+", type=int, help="sweep these indexes instead")
     sweep.add_argument("--api", help="your own RPC URL instead of the public one")

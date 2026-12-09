@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
-use Selfpay\BigMath as M;
-use Selfpay\Crypto as C;
+use Walletgate\BigMath as M;
+use Walletgate\Crypto as C;
 
 final class Keys
 {
@@ -163,10 +163,10 @@ final class Keys
         if (self::$passed) {
             return;
         }
-        $name = 'selfpay-selftest-' . substr(hash('sha256', implode('|', [
+        $name = 'walletgate-selftest-' . substr(hash('sha256', implode('|', [
             Gateway::VERSION, PHP_VERSION, M::backend(), (string) filemtime(Chains::dataDir() . '/vectors.json'), __DIR__,
         ])), 0, 16);
-        $dirs = array_values(array_filter([getenv('SELFPAY_CACHE_DIR') ?: null, sys_get_temp_dir(), Chains::dataDir()], fn ($d) => $d && @is_dir($d)));
+        $dirs = array_values(array_filter([getenv('WALLETGATE_CACHE_DIR') ?: null, sys_get_temp_dir(), Chains::dataDir()], fn ($d) => $d && @is_dir($d)));
         foreach ($dirs as $dir) {
             if (@is_file("$dir/$name")) {
                 self::$passed = true;

@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from conftest import VECTORS
-from selfpay import _crypto as c
-from selfpay import amounts, keys
-from selfpay.readers import memo_matches
+from walletgate import _crypto as c
+from walletgate import amounts, keys
+from walletgate.readers import memo_matches
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 ERRORS = {"private": "PRIVATE", "checksum": "checksum", "prefix": "prefix", "type": "address type", "phrase": "recovery phrase",
@@ -18,7 +18,7 @@ def test_packaged_data_matches_spec():
     spec = ROOT / "spec"
     if not spec.exists():
         pytest.skip("not in the repository")
-    data = Path(__file__).resolve().parent.parent / "selfpay" / "data"
+    data = Path(__file__).resolve().parent.parent / "walletgate" / "data"
     for name in ("chains.json", "vectors.json"):
         assert (data / name).read_bytes() == (spec / name).read_bytes(), f"run python spec/sync.py ({name})"
 

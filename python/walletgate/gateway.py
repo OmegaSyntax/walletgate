@@ -11,14 +11,14 @@ import urllib.parse
 
 from . import amounts
 from .chains import CHAINS, COINS, DEFAULT_ORDER, FAMILIES
-from .errors import ChainError, ConfigError, LimitError, OrderError, PriceError, SelfpayError
+from .errors import ChainError, ConfigError, LimitError, OrderError, PriceError, WalletgateError
 from .keys import AccountKey, TonAddress, ensure_selftest
 from .rates import Rates
 from .readers import Readers
 from .store import (ACTIVE, APPROVED, CANCELLED, CONFIRMING, DONE, EXPIRED, LAPSED, PAID, REJECTED, REVIEW, WAITING,
                     TagTaken, open_store)
 
-log = logging.getLogger("selfpay")
+log = logging.getLogger("walletgate")
 
 CHECK_EVERY = 30
 LATE_EVERY = 10
@@ -114,7 +114,7 @@ class Gateway:
         except ValueError:
             errors.append("tolerance_percent must be a number such as 1 or 0.5")
         if errors:
-            raise ConfigError("selfpay setup problem:\n" + "\n".join(f"- {e}" for e in errors))
+            raise ConfigError("walletgate setup problem:\n" + "\n".join(f"- {e}" for e in errors))
 
         self.chains = {
             cid: self.all_chains[cid] for cid in dict.fromkeys(order)
@@ -144,14 +144,14 @@ class Gateway:
         config = {
             "keys": {f: env.get(s["env"]) for f, s in FAMILIES.items() if s["model"] == "A" and env.get(s["env"])},
             "addresses": {f: env.get(s["env"]) for f, s in FAMILIES.items() if s["model"] == "B" and env.get(s["env"])},
-            "endpoints": {c: env[f"SELFPAY_{c.upper()}_API"] for c in CHAINS if env.get(f"SELFPAY_{c.upper()}_API")},
-            "confirmations": {c: env[f"SELFPAY_{c.upper()}_CONFIRMATIONS"] for c in CHAINS if env.get(f"SELFPAY_{c.upper()}_CONFIRMATIONS")},
-            "api_keys": {"trongrid": env.get("SELFPAY_TRONGRID_API_KEY"), "toncenter": env.get("SELFPAY_TONCENTER_API_KEY")},
-            "chains": env.get("SELFPAY_CHAINS") or None,
-            "coins": env.get("SELFPAY_COINS") or None,
-            "order_minutes": env.get("SELFPAY_ORDER_MINUTES") or 120,
-            "tolerance_percent": env.get("SELFPAY_TOLERANCE_PERCENT") or "1",
-            "store": env.get("SELFPAY_STORE") or None,
+            "endpoints": {c: env[f"WALLETGATE_{c.upper()}_API"] for c in CHAINS if env.get(f"WALLETGATE_{c.upper()}_API")},
+            "confirmations": {c: env[f"WALLETGATE_{c.upper()}_CONFIRMATIONS"] for c in CHAINS if env.get(f"WALLETGATE_{c.upper()}_CONFIRMATIONS")},
+            "api_keys": {"trongrid": env.get("WALLETGATE_TRONGRID_API_KEY"), "toncenter": env.get("WALLETGATE_TONCENTER_API_KEY")},
+            "chains": env.get("WALLETGATE_CHAINS") or None,
+            "coins": env.get("WALLETGATE_COINS") or None,
+            "order_minutes": env.get("WALLETGATE_ORDER_MINUTES") or 120,
+            "tolerance_percent": env.get("WALLETGATE_TOLERANCE_PERCENT") or "1",
+            "store": env.get("WALLETGATE_STORE") or None,
         }
         config.update(overrides)
         return cls(**config)
@@ -252,7 +252,7 @@ class Gateway:
                 return self._view(order)
             except TagTaken:
                 continue
-        raise SelfpayError("couldn't pick a unique order tag, try again")
+        raise WalletgateError("couldn't pick a unique order tag, try again")
 
     def _fresh_address(self, chain, coin, account):
         for _ in range(SCAN_LIMIT):
@@ -267,7 +267,7 @@ class Gateway:
                 raise ChainError(f"can't check {chain.name} right now, so no address was handed out: {e}") from e
             if not used:
                 return index, candidate
-            log.info("selfpay: %s address #%s already received money, skipping it", chain.id, index)
+            log.info("walletgate: %s address #%s already received money, skipping it", chain.id, index)
         raise ChainError(f"no unused {chain.name} address found in {SCAN_LIMIT} tries")
 
     def get_order(self, order_id):
@@ -291,7 +291,7 @@ class Gateway:
                 try:
                     self._process(order["id"])
                 except Exception as e:
-                    log.warning("selfpay: checking order %s failed: %r", order["id"], e)
+                    log.warning("walletgate: checking order %s failed: %r", order["id"], e)
                     error = str(e)
                 order = self.store.get(order["id"])
         view = self._view(order)
@@ -316,7 +316,7 @@ class Gateway:
                 self._process(order["id"])
                 checked += 1
             except Exception as e:
-                log.warning("selfpay: checking order %s failed, will retry: %r", order["id"], e)
+                log.warning("walletgate: checking order %s failed, will retry: %r", order["id"], e)
         return checked
 
     def approve(self, order_id):
@@ -437,7 +437,7 @@ class Gateway:
         try:
             self._emit("paid", order, strict=True)
         except Exception as e:
-            log.exception("selfpay: on_paid handler failed for order %s", order["id"])
+            log.exception("walletgate: on_paid handler failed for order %s", order["id"])
             moved = self.store.move(order["id"], [PAID], REVIEW, {
                 "review_reason": f"paid, but the on_paid handler failed: {e}", "updated_at": now})
             if moved:
@@ -458,7 +458,7 @@ class Gateway:
             except Exception:
                 if strict:
                     raise
-                log.exception("selfpay: %s handler failed for order %s", event, order["id"])
+                log.exception("walletgate: %s handler failed for order %s", event, order["id"])
 
     def _call(self, handler, view):
         result = handler(view)
@@ -474,7 +474,7 @@ class Gateway:
                 return asyncio.run_coroutine_threadsafe(result, loop).result()
             return asyncio.run(result)
         result.close()
-        raise SelfpayError("an async handler can't run here: call the a* methods (await gateway.acheck_due()) from async code")
+        raise WalletgateError("an async handler can't run here: call the a* methods (await gateway.acheck_due()) from async code")
 
     def _view(self, order):
         coin = COINS[order["coin"]]
@@ -530,7 +530,7 @@ class Gateway:
             try:
                 await asyncio.to_thread(self.check_due)
             except Exception:
-                log.exception("selfpay: watcher pass failed")
+                log.exception("walletgate: watcher pass failed")
             await asyncio.sleep(every)
 
     def start(self, every=CHECK_EVERY):
@@ -543,10 +543,10 @@ class Gateway:
                 try:
                     self.check_due()
                 except Exception:
-                    log.exception("selfpay: watcher pass failed")
+                    log.exception("walletgate: watcher pass failed")
                 self._stop.wait(every)
 
-        self._thread = threading.Thread(target=loop, name="selfpay-watcher", daemon=True)
+        self._thread = threading.Thread(target=loop, name="walletgate-watcher", daemon=True)
         self._thread.start()
         return self._thread
 

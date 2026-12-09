@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
 final class Http
 {
@@ -10,7 +10,7 @@ final class Http
 
     public static function json(string $url, mixed $body = null, array $headers = []): mixed
     {
-        $headers = array_merge(['User-Agent' => 'selfpay/0.1', 'Accept' => 'application/json'], $headers);
+        $headers = array_merge(['User-Agent' => 'walletgate/0.1', 'Accept' => 'application/json'], $headers);
         if ($body !== null) {
             $headers['Content-Type'] = 'application/json';
         }
@@ -20,7 +20,7 @@ final class Http
 
     public static function text(string $url, array $headers = []): string
     {
-        return self::request($url, null, array_merge(['User-Agent' => 'selfpay/0.1'], $headers));
+        return self::request($url, null, array_merge(['User-Agent' => 'walletgate/0.1'], $headers));
     }
 
     private static function request(string $url, ?string $payload, array $headers): string

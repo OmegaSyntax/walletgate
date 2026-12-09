@@ -290,22 +290,22 @@
     return t.replace(/\{(\w+)\}/g, function (_, k) { return esc(o[k]); });
   }
 
-  var CSS = ".selfpay{font:15px/1.45 system-ui,sans-serif;max-width:420px;border:1px solid #d0d4da;border-radius:10px;padding:16px;color:#1b1f24;background:#fff}" +
-    ".selfpay h3{margin:0 0 8px;font-size:20px}.selfpay .sp-row{margin:10px 0}.selfpay .sp-label{font-size:12px;color:#57606a;text-transform:uppercase;letter-spacing:.03em}" +
-    ".selfpay code{display:block;word-break:break-all;background:#f6f8fa;border-radius:6px;padding:6px 8px;font-size:14px}" +
-    ".selfpay button{margin-top:4px;border:1px solid #d0d4da;background:#f6f8fa;border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit;font-size:13px}" +
-    ".selfpay .sp-warn{background:#fff8c5;border:1px solid #d4a72c;border-radius:6px;padding:8px;font-size:13px}" +
-    ".selfpay .sp-qr{text-align:center}.selfpay .sp-status{font-weight:600}.selfpay .sp-small{font-size:13px;color:#57606a}" +
-    ".selfpay a{color:#0969da}";
+  var CSS = ".walletgate{font:15px/1.45 system-ui,sans-serif;max-width:420px;border:1px solid #d0d4da;border-radius:10px;padding:16px;color:#1b1f24;background:#fff}" +
+    ".walletgate h3{margin:0 0 8px;font-size:20px}.walletgate .sp-row{margin:10px 0}.walletgate .sp-label{font-size:12px;color:#57606a;text-transform:uppercase;letter-spacing:.03em}" +
+    ".walletgate code{display:block;word-break:break-all;background:#f6f8fa;border-radius:6px;padding:6px 8px;font-size:14px}" +
+    ".walletgate button{margin-top:4px;border:1px solid #d0d4da;background:#f6f8fa;border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit;font-size:13px}" +
+    ".walletgate .sp-warn{background:#fff8c5;border:1px solid #d4a72c;border-radius:6px;padding:8px;font-size:13px}" +
+    ".walletgate .sp-qr{text-align:center}.walletgate .sp-status{font-weight:600}.walletgate .sp-small{font-size:13px;color:#57606a}" +
+    ".walletgate a{color:#0969da}";
 
   function mount(target, options) {
     var el = typeof target === "string" ? document.querySelector(target) : target;
-    if (!el) throw new Error("selfpay widget: element not found");
+    if (!el) throw new Error("walletgate widget: element not found");
     options = options || {};
     var t = options.text || TEXT;
-    if (!document.getElementById("selfpay-css")) {
+    if (!document.getElementById("walletgate-css")) {
       var style = document.createElement("style");
-      style.id = "selfpay-css";
+      style.id = "walletgate-css";
       style.textContent = CSS;
       document.head.appendChild(style);
     }
@@ -320,13 +320,13 @@
 
     function render() {
       if (!order) {
-        el.innerHTML = '<div class="selfpay">…</div>';
+        el.innerHTML = '<div class="walletgate">…</div>';
         return;
       }
       var o = order;
       var open = o.status === "waiting" || o.status === "confirming";
       var memoLabel = o.memo_kind === "destination_tag" ? t.tag : t.memo;
-      var html = '<div class="selfpay"><h3>' + esc(o.amount) + " " + esc(o.symbol) + "</h3>";
+      var html = '<div class="walletgate"><h3>' + esc(o.amount) + " " + esc(o.symbol) + "</h3>";
       if (open) {
         html += '<div class="sp-row"><div class="sp-label">' + esc(t.network) + "</div>" + esc(o.chain_name) + "</div>";
         html += '<div class="sp-row"><div class="sp-label">' + esc(t.send) + "</div><code>" + esc(o.amount) + "</code>" + copyButton(o.amount) + "</div>";
@@ -416,5 +416,5 @@
 
   var api = { mount: mount, qr: qr, qrSvg: qrSvg, text: TEXT };
   if (typeof module === "object" && module.exports) module.exports = api;
-  else root.SelfpayWidget = api;
+  else root.WalletgateWidget = api;
 })(typeof self !== "undefined" ? self : this);

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
 final class Gateway
 {
@@ -125,7 +125,7 @@ final class Gateway
             $errors[] = 'tolerance_percent must be a number such as 1 or 0.5';
         }
         if ($errors) {
-            throw new ConfigError("selfpay setup problem:\n- " . implode("\n- ", $errors));
+            throw new ConfigError("walletgate setup problem:\n- " . implode("\n- ", $errors));
         }
         foreach (array_unique($order) as $id) {
             $chain = Chains::chains()[$id] ?? null;
@@ -140,7 +140,7 @@ final class Gateway
             $this->coins += $coins;
         }
         $store = $config['store'] ?? null;
-        $this->store = $store instanceof Store ? $store : PdoStore::open($store ?: (getenv('SELFPAY_STORE') ?: 'sqlite:selfpay.db'));
+        $this->store = $store instanceof Store ? $store : PdoStore::open($store ?: (getenv('WALLETGATE_STORE') ?: 'sqlite:walletgate.db'));
         $this->readers = $config['readers'] ?? new Readers($apiKeys, null, null, $this->clock, $this->log);
         $this->rates = $config['rates'] ?? new Rates(null, $this->clock, $this->log);
         foreach (['detected' => 'on_detected', 'partial' => 'on_partial', 'paid' => 'on_paid', 'expired' => 'on_expired', 'review' => 'on_review'] as $event => $key) {
@@ -168,19 +168,19 @@ final class Gateway
             }
         }
         foreach (array_keys(Chains::chains()) as $id) {
-            if ($value = $get('SELFPAY_' . strtoupper($id) . '_API')) {
+            if ($value = $get('WALLETGATE_' . strtoupper($id) . '_API')) {
                 $config['endpoints'][$id] = $value;
             }
-            if (($value = $get('SELFPAY_' . strtoupper($id) . '_CONFIRMATIONS')) !== null && $value !== false && $value !== '') {
+            if (($value = $get('WALLETGATE_' . strtoupper($id) . '_CONFIRMATIONS')) !== null && $value !== false && $value !== '') {
                 $config['confirmations'][$id] = $value;
             }
         }
-        $config['api_keys'] = ['trongrid' => $get('SELFPAY_TRONGRID_API_KEY'), 'toncenter' => $get('SELFPAY_TONCENTER_API_KEY')];
-        $config['chains'] = $get('SELFPAY_CHAINS') ?: null;
-        $config['coins'] = $get('SELFPAY_COINS') ?: null;
-        $config['order_minutes'] = $get('SELFPAY_ORDER_MINUTES') ?: 120;
-        $config['tolerance_percent'] = $get('SELFPAY_TOLERANCE_PERCENT') ?: '1';
-        $config['store'] = $get('SELFPAY_STORE') ?: null;
+        $config['api_keys'] = ['trongrid' => $get('WALLETGATE_TRONGRID_API_KEY'), 'toncenter' => $get('WALLETGATE_TONCENTER_API_KEY')];
+        $config['chains'] = $get('WALLETGATE_CHAINS') ?: null;
+        $config['coins'] = $get('WALLETGATE_COINS') ?: null;
+        $config['order_minutes'] = $get('WALLETGATE_ORDER_MINUTES') ?: 120;
+        $config['tolerance_percent'] = $get('WALLETGATE_TOLERANCE_PERCENT') ?: '1';
+        $config['store'] = $get('WALLETGATE_STORE') ?: null;
         return new self(array_merge($config, $overrides));
     }
 
@@ -313,7 +313,7 @@ final class Gateway
                 continue;
             }
         }
-        throw new SelfpayError("couldn't pick a unique order tag, try again");
+        throw new WalletgateError("couldn't pick a unique order tag, try again");
     }
 
     private function freshAddress(array $chain, array $coin, Account $account): array
@@ -366,7 +366,7 @@ final class Gateway
                     $this->process($order['id']);
                 } catch (\Throwable $e) {
                     $error = $e->getMessage();
-                    ($this->log)("selfpay: checking order {$order['id']} failed: $error");
+                    ($this->log)("walletgate: checking order {$order['id']} failed: $error");
                 }
                 $order = $this->store->get($order['id']);
             }
@@ -400,7 +400,7 @@ final class Gateway
                 $this->process($order['id']);
                 $checked++;
             } catch (\Throwable $e) {
-                ($this->log)("selfpay: checking order {$order['id']} failed, will retry: {$e->getMessage()}");
+                ($this->log)("walletgate: checking order {$order['id']} failed, will retry: {$e->getMessage()}");
             }
         }
         return $checked;
@@ -569,7 +569,7 @@ final class Gateway
         try {
             $this->emit('paid', $paid, true);
         } catch (\Throwable $e) {
-            ($this->log)("selfpay: onPaid handler failed for order {$paid['id']}: {$e->getMessage()}");
+            ($this->log)("walletgate: onPaid handler failed for order {$paid['id']}: {$e->getMessage()}");
             $moved = $this->store->move($paid['id'], [Store::PAID], Store::REVIEW, ['review_reason' => 'paid, but the onPaid handler failed: ' . $e->getMessage(), 'updated_at' => $now]);
             if ($moved) {
                 $this->emit('review', $moved);
@@ -597,7 +597,7 @@ final class Gateway
                 if ($strict) {
                     throw $e;
                 }
-                ($this->log)("selfpay: $event handler failed for order {$order['id']}: {$e->getMessage()}");
+                ($this->log)("walletgate: $event handler failed for order {$order['id']}: {$e->getMessage()}");
             }
         }
     }

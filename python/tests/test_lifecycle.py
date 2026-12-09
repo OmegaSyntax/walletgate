@@ -3,7 +3,7 @@ import threading
 import pytest
 
 from conftest import EVM_KEY, TON_ADDRESS, TRON_KEY, VECTORS, FakeRates, FakeReader
-from selfpay import ChainError, ConfigError, Gateway, LimitError, OrderError, Seen
+from walletgate import ChainError, ConfigError, Gateway, LimitError, OrderError, Seen
 
 LIFE = VECTORS["lifecycle"]
 COIN_FOR = {(True, "A"): "usdtpol", (True, "B"): "usdtton", (False, "A"): "trx", (False, "B"): "ton"}
@@ -206,7 +206,7 @@ def test_on_paid_fires_exactly_once_with_concurrent_watchers(tmp_path, clock):
 def test_memo_collisions_are_retried(make_gateway, monkeypatch):
     gateway = make_gateway()
     values = iter([5, 5, 5, 6])
-    monkeypatch.setattr("selfpay.gateway.secrets.randbelow", lambda n: next(values))
+    monkeypatch.setattr("walletgate.gateway.secrets.randbelow", lambda n: next(values))
     first = gateway.create_order(4, "ton")
     second = gateway.create_order(4, "usdtton")
     assert first["memo"] == "10000005" and second["memo"] == "10000006"
@@ -215,7 +215,7 @@ def test_memo_collisions_are_retried(make_gateway, monkeypatch):
 def test_config_errors_are_clear():
     with pytest.raises(ConfigError) as e:
         Gateway(keys={"evm": "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi"}, store="memory:")
-    assert "SELFPAY_EVM_KEY" in str(e.value)
+    assert "WALLETGATE_EVM_KEY" in str(e.value)
     with pytest.raises(ConfigError) as e:
         Gateway(keys={"evm": EVM_KEY}, chains="bsc nochain", coins="usdtbep fake", store="memory:")
     assert "nochain" in str(e.value) and "fake" in str(e.value)
@@ -236,10 +236,10 @@ def test_chain_and_coin_selection(make_gateway):
 
 def test_from_env(reader, clock):
     env = {
-        "SELFPAY_EVM_KEY": EVM_KEY, "SELFPAY_TRON_KEY": TRON_KEY, "SELFPAY_TON_ADDRESS": TON_ADDRESS,
-        "SELFPAY_CHAINS": "bsc,tron", "SELFPAY_ORDER_MINUTES": "30", "SELFPAY_TOLERANCE_PERCENT": "0.5",
-        "SELFPAY_BSC_API": "https://a.example https://b.example", "SELFPAY_BSC_CONFIRMATIONS": "20",
-        "SELFPAY_TRONGRID_API_KEY": "k", "SELFPAY_STORE": "memory:",
+        "WALLETGATE_EVM_KEY": EVM_KEY, "WALLETGATE_TRON_KEY": TRON_KEY, "WALLETGATE_TON_ADDRESS": TON_ADDRESS,
+        "WALLETGATE_CHAINS": "bsc,tron", "WALLETGATE_ORDER_MINUTES": "30", "WALLETGATE_TOLERANCE_PERCENT": "0.5",
+        "WALLETGATE_BSC_API": "https://a.example https://b.example", "WALLETGATE_BSC_CONFIRMATIONS": "20",
+        "WALLETGATE_TRONGRID_API_KEY": "k", "WALLETGATE_STORE": "memory:",
     }
     gateway = Gateway.from_env(env, readers=reader, clock=clock)
     assert list(gateway.chains) == ["bsc", "tron"]

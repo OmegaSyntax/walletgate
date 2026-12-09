@@ -3,18 +3,18 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "selfpay-tools"
+name = "walletgate-tools"
 version = "0.1.0"
-description = "Owner CLI for selfpay: turn your recovery phrase into public keys, sweep paid orders, export keys. Runs on your own computer only."
+description = "Owner CLI for walletgate: turn your recovery phrase into public keys, sweep paid orders, export keys. Runs on your own computer only."
 license = {text = "MIT"}
 requires-python = ">=3.10"
-dependencies = ["selfpay>=0.1.0", "bip_utils>=2.9", "eth-account>=0.10", "tronpy>=0.4", "requests>=2"]
+dependencies = ["walletgate>=0.1.0", "bip_utils>=2.9", "eth-account>=0.10", "tronpy>=0.4", "requests>=2"]
 
 [project.scripts]
-selfpay-wallet = "selfpay_wallet.cli:main"
+walletgate-tools = "walletgate_tools.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/OmegaSyntax/selfpay"
+Homepage = "https://github.com/OmegaSyntax/walletgate"
 
 [tool.setuptools]
-packages = ["selfpay_wallet"]
+packages = ["walletgate_tools"]

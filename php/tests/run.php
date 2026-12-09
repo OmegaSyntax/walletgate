@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 require __DIR__ . '/../autoload.php';
 
-use Selfpay\AccountKey;
-use Selfpay\Amounts;
-use Selfpay\BigMath;
-use Selfpay\ChainError;
-use Selfpay\Chains;
-use Selfpay\ConfigError;
-use Selfpay\Crypto;
-use Selfpay\Gateway;
-use Selfpay\Keys;
-use Selfpay\LimitError;
-use Selfpay\MemoryStore;
-use Selfpay\OrderError;
-use Selfpay\PdoStore;
-use Selfpay\Readers;
-use Selfpay\Seen;
-use Selfpay\Store;
-use Selfpay\TagTaken;
-use Selfpay\TonAddress;
+use Walletgate\AccountKey;
+use Walletgate\Amounts;
+use Walletgate\BigMath;
+use Walletgate\ChainError;
+use Walletgate\Chains;
+use Walletgate\ConfigError;
+use Walletgate\Crypto;
+use Walletgate\Gateway;
+use Walletgate\Keys;
+use Walletgate\LimitError;
+use Walletgate\MemoryStore;
+use Walletgate\OrderError;
+use Walletgate\PdoStore;
+use Walletgate\Readers;
+use Walletgate\Seen;
+use Walletgate\Store;
+use Walletgate\TagTaken;
+use Walletgate\TonAddress;
 
 if (in_array('--bcmath', $argv, true)) {
     BigMath::useGmp(false);
@@ -85,7 +85,7 @@ define('EVM_KEY', $KEYS['evm:evm']);
 define('TRON_KEY', $KEYS['tron:tron']);
 define('BTC_KEY', $KEYS['btc:p2wpkh']);
 
-final class FakeReader implements Selfpay\ChainReader
+final class FakeReader implements Walletgate\ChainReader
 {
     public Seen $seen;
     public array $funded = [];
@@ -110,7 +110,7 @@ final class FakeReader implements Selfpay\ChainReader
     }
 }
 
-final class FixedRates implements Selfpay\PriceSource
+final class FixedRates implements Walletgate\PriceSource
 {
     public function usd(array $coin): string
     {
@@ -377,14 +377,14 @@ run_test('checkDue lapsed every tenth pass', function () {
 });
 
 run_test('config, env, selfCheck, exportPaid', function () {
-    throws(fn () => new Gateway(['keys' => ['evm' => 'xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi'], 'store' => 'memory:']), ConfigError::class, 'private key', 'SELFPAY_EVM_KEY');
+    throws(fn () => new Gateway(['keys' => ['evm' => 'xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi'], 'store' => 'memory:']), ConfigError::class, 'private key', 'WALLETGATE_EVM_KEY');
     throws(fn () => new Gateway(['keys' => ['evm' => EVM_KEY], 'chains' => 'bsc nochain', 'coins' => 'usdtbep fake', 'store' => 'memory:']), ConfigError::class, 'unknown names', 'nochain');
     throws(fn () => new Gateway(['addresses' => ['ton' => 'EQAPFyIwffTZLTX-3G6NWyiPMCPclwOtdus0vgD_xs32eUKA'], 'store' => 'memory:']), ConfigError::class, 'bad ton');
     $g = gateway(new FakeReader(), new Clock(), ['chains' => 'ton bsc', 'coins' => 'usdtbep ton usdtpol']);
     same(array_column($g->listChains(), 'chain'), ['ton', 'bsc'], 'chain order');
-    $env = ['SELFPAY_EVM_KEY' => EVM_KEY, 'SELFPAY_TRON_KEY' => TRON_KEY, 'SELFPAY_TON_ADDRESS' => TON_ADDRESS, 'SELFPAY_CHAINS' => 'bsc,tron',
-        'SELFPAY_ORDER_MINUTES' => '30', 'SELFPAY_TOLERANCE_PERCENT' => '0.5', 'SELFPAY_BSC_API' => 'https://a.example https://b.example',
-        'SELFPAY_BSC_CONFIRMATIONS' => '20', 'SELFPAY_TRONGRID_API_KEY' => 'k', 'SELFPAY_STORE' => 'memory:'];
+    $env = ['WALLETGATE_EVM_KEY' => EVM_KEY, 'WALLETGATE_TRON_KEY' => TRON_KEY, 'WALLETGATE_TON_ADDRESS' => TON_ADDRESS, 'WALLETGATE_CHAINS' => 'bsc,tron',
+        'WALLETGATE_ORDER_MINUTES' => '30', 'WALLETGATE_TOLERANCE_PERCENT' => '0.5', 'WALLETGATE_BSC_API' => 'https://a.example https://b.example',
+        'WALLETGATE_BSC_CONFIRMATIONS' => '20', 'WALLETGATE_TRONGRID_API_KEY' => 'k', 'WALLETGATE_STORE' => 'memory:'];
     $e = Gateway::fromEnv($env, ['logger' => fn ($m) => null]);
     same([array_keys($e->chains), $e->orderMinutes, $e->toleranceBp], [['bsc', 'tron'], 30, 50], 'from env');
     same([$e->chains['bsc']['endpoints'], $e->chains['bsc']['confirmations'], $e->chains['tron']['endpoints'][0]],
@@ -506,7 +506,7 @@ run_test('rate limit retry', function () {
     $pauses = [];
     $json = function () use (&$calls) {
         if (++$calls === 1) {
-            throw new Selfpay\ChainError('HTTP 429 from base-rpc.publicnode.com');
+            throw new Walletgate\ChainError('HTTP 429 from base-rpc.publicnode.com');
         }
         return ['result' => '0x3'];
     };
@@ -530,7 +530,7 @@ run_test('prices', function () {
         }
         throw new RuntimeException($url);
     };
-    $rates = new Selfpay\Rates($fetch, function () use (&$now) {
+    $rates = new Walletgate\Rates($fetch, function () use (&$now) {
         return $now;
     }, fn ($m) => null);
     same($rates->usd(Chains::coins()['ton']), '0.75', 'price from the second source');
@@ -540,8 +540,8 @@ run_test('prices', function () {
     $rates->usd(Chains::coins()['ton']);
     same(count($calls), 4, 'cache expires');
     check(!array_filter($calls, fn ($u) => str_contains($u, 'binance')), 'binance not asked for TON');
-    $zero = new Selfpay\Rates(fn ($u) => ['mantle' => ['usd' => 0]], fn () => 0, fn ($m) => null);
-    throws(fn () => $zero->usd(Chains::coins()['mnt']), Selfpay\PriceError::class, 'zero price refused');
+    $zero = new Walletgate\Rates(fn ($u) => ['mantle' => ['usd' => 0]], fn () => 0, fn ($m) => null);
+    throws(fn () => $zero->usd(Chains::coins()['mnt']), Walletgate\PriceError::class, 'zero price refused');
 });
 
 function store_contract(Store $store, string $name): void
@@ -594,10 +594,10 @@ function store_contract(Store $store, string $name): void
 run_test('stores', function () {
     store_contract(new MemoryStore(), 'memory');
     if (extension_loaded('pdo_sqlite')) {
-        $file = tempnam(sys_get_temp_dir(), 'selfpay');
+        $file = tempnam(sys_get_temp_dir(), 'walletgate');
         store_contract(PdoStore::open('sqlite:' . $file), 'sqlite');
     }
-    foreach (['SELFPAY_TEST_MYSQL', 'SELFPAY_TEST_POSTGRES'] as $var) {
+    foreach (['WALLETGATE_TEST_MYSQL', 'WALLETGATE_TEST_POSTGRES'] as $var) {
         if ($url = getenv($var)) {
             store_contract(PdoStore::open($url, 't' . getmypid() . '_'), $var);
         }
@@ -608,8 +608,8 @@ run_test('onPaid exactly once across processes', function () {
     if (!extension_loaded('pdo_sqlite') || !function_exists('proc_open')) {
         return;
     }
-    $db = tempnam(sys_get_temp_dir(), 'selfpay');
-    $log = tempnam(sys_get_temp_dir(), 'selfpay');
+    $db = tempnam(sys_get_temp_dir(), 'walletgate');
+    $log = tempnam(sys_get_temp_dir(), 'walletgate');
     $reader = new FakeReader();
     $gateway = new Gateway(['keys' => ['evm' => EVM_KEY], 'store' => 'sqlite:' . $db, 'readers' => $reader, 'rates' => new FixedRates(), 'logger' => fn ($m) => null]);
     $ids = [];
@@ -619,7 +619,7 @@ run_test('onPaid exactly once across processes', function () {
     $flags = array_values(array_filter($GLOBALS['argv'], fn ($a) => in_array($a, ['--gmp', '--bcmath'], true)));
     $procs = [];
     for ($i = 0; $i < 6; $i++) {
-        $phpFlags = preg_split('/\s+/', trim((string) getenv('SELFPAY_PHP_FLAGS')), -1, PREG_SPLIT_NO_EMPTY);
+        $phpFlags = preg_split('/\s+/', trim((string) getenv('WALLETGATE_PHP_FLAGS')), -1, PREG_SPLIT_NO_EMPTY);
         $cmd = array_merge([PHP_BINARY], $phpFlags, [__FILE__, '--race-worker', $db, implode(',', $ids), $log], $flags);
         $procs[] = [proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes), $pipes];
     }

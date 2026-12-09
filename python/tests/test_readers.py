@@ -1,6 +1,6 @@
 import dataclasses
 
-from selfpay import CHAINS, COINS, Readers
+from walletgate import CHAINS, COINS, Readers
 
 ADDR = "0x9858EfFD232B4033E47d90003D41EC34EcaEda94"
 TON = "UQAzWZa6nM5mJev91wGc7VCSfBoIsYRqKJpV78N8Add9-RKY"
@@ -182,8 +182,8 @@ def test_rate_limited_endpoint_is_retried_once():
 
 
 def test_prices_fall_back_and_cache():
-    from selfpay import PriceError
-    from selfpay.rates import Rates
+    from walletgate import PriceError
+    from walletgate.rates import Rates
 
     calls = []
 

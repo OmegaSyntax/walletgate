@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("chains.json", "vectors.json")
-TARGETS = (ROOT / "python" / "selfpay" / "data", ROOT / "node" / "data", ROOT / "php" / "data")
+TARGETS = (ROOT / "python" / "walletgate" / "data", ROOT / "node" / "data", ROOT / "php" / "data")
 
 
 def main():

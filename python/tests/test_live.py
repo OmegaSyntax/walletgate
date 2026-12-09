@@ -5,11 +5,11 @@ import urllib.error
 
 import pytest
 
-from selfpay import CHAINS, COINS, Readers
-from selfpay.rates import SOURCES
-from selfpay.readers import http_json
+from walletgate import CHAINS, COINS, Readers
+from walletgate.rates import SOURCES
+from walletgate.readers import http_json
 
-pytestmark = pytest.mark.skipif(not os.environ.get("SELFPAY_LIVE"), reason="set SELFPAY_LIVE=1 to read the real chains")
+pytestmark = pytest.mark.skipif(not os.environ.get("WALLETGATE_LIVE"), reason="set WALLETGATE_LIVE=1 to read the real chains")
 
 PROBES = {
     "evm": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94",
@@ -28,7 +28,7 @@ CASES = [
 @pytest.mark.parametrize("chain_id,endpoint,coin_id", CASES, ids=lambda x: str(x).split("//")[-1])
 def test_every_endpoint_reads_every_coin(chain_id, endpoint, coin_id):
     chain = dataclasses.replace(CHAINS[chain_id], endpoints=(endpoint,))
-    readers = Readers({"trongrid": os.environ.get("SELFPAY_TRONGRID_API_KEY"), "toncenter": os.environ.get("SELFPAY_TONCENTER_API_KEY")})
+    readers = Readers({"trongrid": os.environ.get("WALLETGATE_TRONGRID_API_KEY"), "toncenter": os.environ.get("WALLETGATE_TONCENTER_API_KEY")})
     seen = readers.read(chain, COINS[coin_id], PROBES[chain.family], "12345678", 0)
     assert seen.total >= seen.confirmed >= 0
 

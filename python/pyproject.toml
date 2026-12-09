@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "selfpay"
+name = "walletgate"
 version = "0.1.0"
 description = "Self-custody crypto payments for bots and websites: addresses from your own wallet's public keys, payments read from public blockchains, no payment server"
 readme = "README.md"
@@ -24,10 +24,10 @@ mysql = ["pymysql>=1"]
 test = ["pytest>=7"]
 
 [project.urls]
-Homepage = "https://github.com/OmegaSyntax/selfpay"
+Homepage = "https://github.com/OmegaSyntax/walletgate"
 
 [tool.setuptools]
-packages = ["selfpay"]
+packages = ["walletgate"]
 
 [tool.setuptools.package-data]
-selfpay = ["data/*.json"]
+walletgate = ["data/*.json"]

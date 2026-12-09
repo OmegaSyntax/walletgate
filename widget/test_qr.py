@@ -18,7 +18,7 @@ TEXTS = [
     "x" * 700,
     "ünïcödé ✓",
 ]
-FORCED = [("selfpay " * n, None, mask) for n in (1, 6, 20) for mask in range(8)]
+FORCED = [("walletgate " * n, None, mask) for n in (1, 6, 20) for mask in range(8)]
 
 
 def matrices(cases):
@@ -27,7 +27,7 @@ def matrices(cases):
         pytest.skip("node is not installed")
     script = ("const w = require(process.argv[1]);"
               "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([t, v, m]) => w.qr(t, {version: v, mask: m}))))")
-    out = subprocess.run([node, "-e", script, str(Path(__file__).with_name("selfpay-widget.js")), json.dumps(cases)],
+    out = subprocess.run([node, "-e", script, str(Path(__file__).with_name("walletgate-widget.js")), json.dumps(cases)],
                          capture_output=True, text=True, check=True).stdout
     return json.loads(out)
 

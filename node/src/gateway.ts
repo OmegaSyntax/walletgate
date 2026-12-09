@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import * as amounts from "./amounts";
 import { Chain, CHAINS, Coin, COINS, DEFAULT_ORDER, FAMILIES, memoKindOf, modelOf } from "./chains";
-import { ChainError, ConfigError, LimitError, OrderError, PriceError, SelfpayError, TagTaken } from "./errors";
+import { ChainError, ConfigError, LimitError, OrderError, PriceError, WalletgateError, TagTaken } from "./errors";
 import { Account, AccountKey, ensureSelftest, TonAddress } from "./keys";
 import { PriceSource, Rates } from "./rates";
 import { Logger, Readers, Seen } from "./readers";
@@ -152,7 +152,7 @@ export class Gateway {
       errors.push("tolerancePercent must be a number such as 1 or 0.5");
     }
     this.toleranceBp = bp;
-    if (errors.length) throw new ConfigError("selfpay setup problem:\n" + errors.map((e) => `- ${e}`).join("\n"));
+    if (errors.length) throw new ConfigError("walletgate setup problem:\n" + errors.map((e) => `- ${e}`).join("\n"));
 
     for (const id of [...new Set(order)]) {
       if (!CHAINS[id] || !this.accounts[CHAINS[id].family]) continue;
@@ -174,18 +174,18 @@ export class Gateway {
     const pick = (model: "A" | "B") =>
       Object.fromEntries(Object.entries(FAMILIES).filter(([, s]) => s.model === model && env[s.env]).map(([f, s]) => [f, env[s.env]]));
     const perChain = (suffix: string) =>
-      Object.fromEntries(Object.keys(CHAINS).filter((c) => env[`SELFPAY_${c.toUpperCase()}_${suffix}`]).map((c) => [c, env[`SELFPAY_${c.toUpperCase()}_${suffix}`]!]));
+      Object.fromEntries(Object.keys(CHAINS).filter((c) => env[`WALLETGATE_${c.toUpperCase()}_${suffix}`]).map((c) => [c, env[`WALLETGATE_${c.toUpperCase()}_${suffix}`]!]));
     return new Gateway({
       keys: pick("A"),
       addresses: pick("B"),
       endpoints: perChain("API"),
       confirmations: perChain("CONFIRMATIONS"),
-      apiKeys: { trongrid: env.SELFPAY_TRONGRID_API_KEY, toncenter: env.SELFPAY_TONCENTER_API_KEY },
-      chains: env.SELFPAY_CHAINS || null,
-      coins: env.SELFPAY_COINS || null,
-      orderMinutes: env.SELFPAY_ORDER_MINUTES || 120,
-      tolerancePercent: env.SELFPAY_TOLERANCE_PERCENT || "1",
-      store: env.SELFPAY_STORE || null,
+      apiKeys: { trongrid: env.WALLETGATE_TRONGRID_API_KEY, toncenter: env.WALLETGATE_TONCENTER_API_KEY },
+      chains: env.WALLETGATE_CHAINS || null,
+      coins: env.WALLETGATE_COINS || null,
+      orderMinutes: env.WALLETGATE_ORDER_MINUTES || 120,
+      tolerancePercent: env.WALLETGATE_TOLERANCE_PERCENT || "1",
+      store: env.WALLETGATE_STORE || null,
       ...overrides,
     });
   }
@@ -274,7 +274,7 @@ export class Gateway {
         if (!(e instanceof TagTaken)) throw e;
       }
     }
-    throw new SelfpayError("couldn't pick a unique order tag, try again");
+    throw new WalletgateError("couldn't pick a unique order tag, try again");
   }
 
   private async freshAddress(chain: Chain, coin: Coin, account: Account): Promise<[number, string]> {
@@ -293,7 +293,7 @@ export class Gateway {
         throw new ChainError(`can't check ${chain.name} right now, so no address was handed out: ${(e as Error).message}`);
       }
       if (!used) return [index, candidate];
-      this.log.info?.(`selfpay: ${chain.id} address #${index} already received money, skipping it`);
+      this.log.info?.(`walletgate: ${chain.id} address #${index} already received money, skipping it`);
     }
     throw new ChainError(`no unused ${chain.name} address found in ${SCAN_LIMIT} tries`);
   }
@@ -320,7 +320,7 @@ export class Gateway {
           await this.process(order.id);
         } catch (e) {
           error = (e as Error).message;
-          this.log.warn(`selfpay: checking order ${order.id} failed: ${error}`);
+          this.log.warn(`walletgate: checking order ${order.id} failed: ${error}`);
         }
         order = (await this.store.get(order.id))!;
       }
@@ -346,7 +346,7 @@ export class Gateway {
         await this.process(order.id);
         checked++;
       } catch (e) {
-        this.log.warn(`selfpay: checking order ${order.id} failed, will retry: ${(e as Error).message}`);
+        this.log.warn(`walletgate: checking order ${order.id} failed, will retry: ${(e as Error).message}`);
       }
     }
     return checked;
@@ -470,7 +470,7 @@ export class Gateway {
     try {
       await this.emit("paid", paid, true);
     } catch (e) {
-      this.log.error?.(`selfpay: onPaid handler failed for order ${paid.id}: ${(e as Error).message}`);
+      this.log.error?.(`walletgate: onPaid handler failed for order ${paid.id}: ${(e as Error).message}`);
       const moved = await this.store.move(paid.id, [PAID], REVIEW, { review_reason: `paid, but the onPaid handler failed: ${(e as Error).message}`, updated_at: now });
       if (moved) await this.emit("review", moved);
       return;
@@ -490,7 +490,7 @@ export class Gateway {
         await handler(view);
       } catch (e) {
         if (strict) throw e;
-        this.log.error?.(`selfpay: ${event} handler failed for order ${order.id}: ${(e as Error).message}`);
+        this.log.error?.(`walletgate: ${event} handler failed for order ${order.id}: ${(e as Error).message}`);
       }
     }
   }
@@ -528,7 +528,7 @@ export class Gateway {
       try {
         await this.checkDue();
       } catch (e) {
-        this.log.error?.(`selfpay: watcher pass failed: ${(e as Error).message}`);
+        this.log.error?.(`walletgate: watcher pass failed: ${(e as Error).message}`);
       }
       if (this.running) this.timer = setTimeout(tick, every * 1000);
     };

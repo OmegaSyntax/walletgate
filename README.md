@@ -1,16 +1,16 @@
-# selfpay
+# walletgate
 
 Self-custody crypto payments that live **inside** your bot or website. There is no payment server, no gateway
 account, no daemon and no Docker stack. The money goes straight from the customer to **your own wallet**.
 
 - Each order gets a fresh address from your wallet's **public** key (xpub), or your wallet address plus a memo
   on chains where that is the only way.
-- selfpay reads public blockchain data through keyless public endpoints (or your own node) and tells your code when
+- walletgate reads public blockchain data through keyless public endpoints (or your own node) and tells your code when
   an order is paid.
 - The server never holds a private key. It can make addresses, never spend.
 
-One behaviour, three native libraries: **Python** (`pip install selfpay`), **Node.js / TypeScript**
-(`npm install selfpay`) and **PHP 8.1+** (`composer require selfpay/selfpay`, works on cheap shared hosting with only
+One behaviour, three native libraries: **Python** (`pip install walletgate`), **Node.js / TypeScript**
+(`npm install walletgate`) and **PHP 8.1+** (`composer require walletgate/walletgate`, works on cheap shared hosting with only
 `bcmath`). There is also a checkout widget, an owner CLI for setup and sweeping, and examples for aiogram, FastAPI,
 Flask, Express, Next.js, plain PHP, Laravel and WooCommerce. MIT licensed.
 
@@ -19,13 +19,13 @@ Flask, Express, Next.js, plain PHP, Laravel and WooCommerce. MIT licensed.
 
 ## 5-minute quick start
 
-1. On your own computer (not the server): `pip install selfpay-tools`, then `selfpay-wallet setup`. Type your wallet's
-   recovery phrase; it prints public settings such as `SELFPAY_EVM_KEY=xpub…` and the first address of each coin.
+1. On your own computer (not the server): `pip install walletgate-tools`, then `walletgate-tools setup`. Type your wallet's
+   recovery phrase; it prints public settings such as `WALLETGATE_EVM_KEY=xpub…` and the first address of each coin.
 2. Put those lines in your server's environment.
 3. In your app:
 
 ```python
-from selfpay import Gateway
+from walletgate import Gateway
 
 gateway = Gateway.from_env()
 
@@ -39,7 +39,7 @@ gateway.start()
 ```
 
 ```js
-const { Gateway } = require("selfpay");
+const { Gateway } = require("walletgate");
 const gateway = Gateway.fromEnv();
 gateway.onPaid(async (order) => console.log("paid:", order.ref));
 const order = await gateway.createOrder({ usd: 4, coin: "usdttrc", ref: "user42:plan-month", customerId: "42" });
@@ -47,10 +47,10 @@ gateway.start();
 ```
 
 ```php
-$gateway = Selfpay\Gateway::fromEnv();
+$gateway = Walletgate\Gateway::fromEnv();
 $gateway->onPaid(fn (array $order) => deliver($order['ref']));
 $order = $gateway->createOrder(usd: 4, coin: 'usdttrc', ref: 'user42:plan-month', customerId: '42');
-// status endpoint: $gateway->checkOrder($id); cron: php vendor/bin/selfpay-check selfpay.php
+// status endpoint: $gateway->checkOrder($id); cron: php vendor/bin/walletgate-check walletgate.php
 ```
 
 4. Run `self_check()` and compare each address with the first address in your wallet app. Then make a $1 test payment
@@ -110,7 +110,7 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
 - **Python / Node.js**: `gateway.start()` (a background thread / timer) or `await gateway.run()` (asyncio task)
   inside your app. `check_due()` / `checkDue()` runs one pass for cron or serverless.
 - **PHP**: the checkout page polls your own status endpoint, which calls `checkOrder($id)` (throttled to once per
-  10 s per order); `* * * * * php vendor/bin/selfpay-check selfpay.php` (or the Laravel scheduler, or WP-Cron) checks
+  10 s per order); `* * * * * php vendor/bin/walletgate-check walletgate.php` (or the Laravel scheduler, or WP-Cron) checks
   the rest.
 - Payment events (`on_detected`, `on_partial`, `on_paid`, `on_expired`, `on_review`) are plain callbacks in your
   process, not webhooks. `on_paid` fires once per order even with several watchers at once: every status change is
@@ -123,7 +123,7 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
   nobody can spend. Keep the `.env` private anyway.
 - Private keys and recovery phrases are refused with a clear error.
 - Each library runs a self-test against `spec/vectors.json` at start-up and refuses to run if any address disagrees.
-- Before handing out an address, selfpay reads the chain and skips addresses that already hold that coin (old
+- Before handing out an address, walletgate reads the chain and skips addresses that already hold that coin (old
   payments to an everyday wallet won't mark a new order paid). If the chain can't be read, the order is refused.
 - Fake tokens can't pay an order: contracts, mints and jetton masters are matched exactly, never by symbol. TON USDT is
   read from your own canonical jetton wallet only after its code hash matches the official master's.
@@ -134,7 +134,7 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
 - TON: payments land in your wallet.
 - BTC / LTC: restore the same words in Sparrow/Electrum (BIP39, same address type) and raise the **gap limit** to a few
   hundred, because unpaid orders leave unused addresses.
-- EVM chains and TRON: `selfpay-wallet sweep <chain>` collects paid orders into your main address (index 0); dry run
+- EVM chains and TRON: `walletgate-tools sweep <chain>` collects paid orders into your main address (index 0); dry run
   unless `--go`. Keep a little gas coin on the main address. L2 sweeps cost cents (the tool adds the L1 data fee on
   OP-stack chains and Scroll); Ethereum costs dollars; **a TRON USDT sweep burns about 7–14 TRX per address**, so let
   small TRON payments add up or offer cheaper chains for small prices.
@@ -143,11 +143,11 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
 
 ```
 spec/      SPEC.md, chains.json (single source of truth), vectors.json, sync.py, make_vectors.py
-python/    pip package `selfpay` (no dependencies; pymongo/psycopg/pymysql optional)
-node/      npm package `selfpay` (TypeScript, Node 18+, no native addons)
-php/       Composer package `selfpay/selfpay` (PHP 8.1+, gmp or bcmath)
+python/    pip package `walletgate` (no dependencies; pymongo/psycopg/pymysql optional)
+node/      npm package `walletgate` (TypeScript, Node 18+, no native addons)
+php/       Composer package `walletgate/walletgate` (PHP 8.1+, gmp or bcmath)
 widget/    dependency-free checkout widget with QR code
-tools/     owner CLI `selfpay-wallet` (setup, keys, sweep)
+tools/     owner CLI `walletgate-tools` (setup, keys, sweep)
 examples/  aiogram, FastAPI, Flask, Express, Next.js, plain PHP, Laravel, WooCommerce
 docs/      SETUP.md, TROUBLESHOOTING.md, one page per framework
 ```
@@ -159,7 +159,7 @@ python spec/sync.py --check
 cd python && pip install pytest && pytest
 cd node && npm install && npm test
 php php/tests/run.php            # add --gmp or --bcmath to force a backend
-SELFPAY_LIVE=1 pytest python/tests/test_live.py   # reads the real chains, opt-in
+WALLETGATE_LIVE=1 pytest python/tests/test_live.py   # reads the real chains, opt-in
 ```
 
 ## What is verified and what isn't
@@ -180,7 +180,7 @@ Verified:
 Not verified yet:
 - No real payment has been received in tests. Matching is proven with recorded/mocked transactions; make a small
   real payment on each chain you enable before going live.
-- `selfpay-wallet sweep --go` needs real funds and has only been run as a dry run; the RPC calls it uses were checked
+- `walletgate-tools sweep --go` needs real funds and has only been run as a dry run; the RPC calls it uses were checked
   read-only on live chains.
 - MySQL, PostgreSQL and MongoDB stores run in CI only (service containers), not on a production database.
 - The WooCommerce plugin and the Laravel example have not been run inside WordPress/Laravel yet.

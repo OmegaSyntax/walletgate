@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
 interface Store
 {
@@ -121,7 +121,7 @@ final class PdoStore implements Store
     public string $orders;
     public string $counters;
 
-    public function __construct(private \PDO $pdo, string $prefix = 'selfpay_')
+    public function __construct(private \PDO $pdo, string $prefix = 'walletgate_')
     {
         $this->pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $this->dialect = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
@@ -137,7 +137,7 @@ final class PdoStore implements Store
         $this->setup();
     }
 
-    public static function open(string|\PDO $url, string $prefix = 'selfpay_'): Store
+    public static function open(string|\PDO $url, string $prefix = 'walletgate_'): Store
     {
         if ($url instanceof \PDO) {
             return new self($url, $prefix);
@@ -149,7 +149,7 @@ final class PdoStore implements Store
         if (str_starts_with($url, 'sqlite:')) {
             $path = substr($url, 7);
             $path = str_starts_with($path, '///') ? substr($path, 3) : (str_starts_with($path, '//') ? substr($path, 2) : $path);
-            return new self(new \PDO('sqlite:' . (rawurldecode($path) ?: 'selfpay.db')), $prefix);
+            return new self(new \PDO('sqlite:' . (rawurldecode($path) ?: 'walletgate.db')), $prefix);
         }
         $parts = parse_url($url);
         $scheme = $parts['scheme'] ?? '';
@@ -163,7 +163,7 @@ final class PdoStore implements Store
         if ($scheme === 'postgres' || $scheme === 'postgresql' || $scheme === 'pgsql') {
             return new self(new \PDO("pgsql:host=$host;port=" . ($parts['port'] ?? 5432) . ";dbname=$db", $user, $pass), $prefix);
         }
-        throw new ConfigError("unknown store URL, use sqlite:/path/selfpay.db, mysql://user:pass@host/db, postgresql://user:pass@host/db or memory:");
+        throw new ConfigError("unknown store URL, use sqlite:/path/walletgate.db, mysql://user:pass@host/db, postgresql://user:pass@host/db or memory:");
     }
 
     private function q(string $sql, array $params = []): \PDOStatement

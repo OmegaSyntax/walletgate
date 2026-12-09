@@ -1,12 +1,12 @@
-export class SelfpayError extends Error {
+export class WalletgateError extends Error {
   constructor(message: string) {
     super(message);
     this.name = new.target.name;
   }
 }
-export class ConfigError extends SelfpayError {}
-export class OrderError extends SelfpayError {}
-export class LimitError extends SelfpayError {}
-export class ChainError extends SelfpayError {}
-export class PriceError extends SelfpayError {}
-export class TagTaken extends SelfpayError {}
+export class ConfigError extends WalletgateError {}
+export class OrderError extends WalletgateError {}
+export class LimitError extends WalletgateError {}
+export class ChainError extends WalletgateError {}
+export class PriceError extends WalletgateError {}
+export class TagTaken extends WalletgateError {}

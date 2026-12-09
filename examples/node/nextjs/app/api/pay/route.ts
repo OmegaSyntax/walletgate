@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { SelfpayError } from "selfpay";
-import { gateway } from "../../../lib/selfpay";
+import { WalletgateError } from "walletgate";
+import { gateway } from "../../../lib/walletgate";
 
 export const runtime = "nodejs";
 
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     const order = await gateway.createOrder({ usd: 4, coin: String(body.coin ?? ""), ref: "ebook-42" });
     return NextResponse.json(order);
   } catch (e) {
-    if (e instanceof SelfpayError) return NextResponse.json({ error: e.message }, { status: 400 });
+    if (e instanceof WalletgateError) return NextResponse.json({ error: e.message }, { status: 400 });
     throw e;
   }
 }

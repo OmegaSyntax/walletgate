@@ -1,6 +1,6 @@
 # Merchant setup guide
 
-This guide is for the owner of a shop, site or bot. You don't need to know how selfpay works inside. Follow the steps
+This guide is for the owner of a shop, site or bot. You don't need to know how walletgate works inside. Follow the steps
 in order; every command can be copied as it is.
 
 How it works in one paragraph: the customer picks a coin and gets **an address from your own wallet** (or your
@@ -18,7 +18,7 @@ only ever holds *public* keys: it can make addresses but can never spend.
   - Litecoin: Electrum-LTC
   - TON: Tonkeeper or MyTonWallet
 
-  A new wallet just for the shop is best. An everyday wallet works too: selfpay never hands out an address that has
+  A new wallet just for the shop is best. An everyday wallet works too: walletgate never hands out an address that has
   already received money.
 - **A computer you trust** for the one-time setup (your own computer, not the server).
 - **Python 3.10 or newer** on that computer, for the owner tool:
@@ -27,7 +27,7 @@ only ever holds *public* keys: it can make addresses but can never spend.
   - Linux: usually installed; otherwise `sudo apt install python3 python3-pip`.
 - **Your bot's or site's code**, in Python, Node.js or PHP (including WordPress/WooCommerce).
 
-Never put the recovery words on the server, in a chat, or in a file. selfpay refuses them anyway.
+Never put the recovery words on the server, in a chat, or in a file. walletgate refuses them anyway.
 
 ## 2. Choose your chains
 
@@ -62,16 +62,16 @@ release, and this section will cover them.
 Install it once:
 
 ```bash
-pip install selfpay-tools
+pip install walletgate-tools
 ```
 
 (On macOS/Linux use `pip3` if `pip` is not found. From a clone of this repository: `pip install -r tools/requirements.txt`
-then run `python tools/selfpay_wallet/cli.py setup`.)
+then run `python tools/walletgate_tools/cli.py setup`.)
 
 Then run:
 
 ```bash
-selfpay-wallet setup
+walletgate-tools setup
 ```
 
 1. It asks for your recovery phrase (typing is hidden) and the passphrase if your wallet has one (most don't: just
@@ -91,11 +91,11 @@ selfpay-wallet setup
 It ends by printing a block like this:
 
 ```
-SELFPAY_BTC_KEY=p2wpkh:zpub6r…
-SELFPAY_LTC_KEY=p2wpkh:zpub6r…
-SELFPAY_EVM_KEY=xpub6D…
-SELFPAY_TRON_KEY=xpub6D…
-SELFPAY_TON_ADDRESS=UQ…
+WALLETGATE_BTC_KEY=p2wpkh:zpub6r…
+WALLETGATE_LTC_KEY=p2wpkh:zpub6r…
+WALLETGATE_EVM_KEY=xpub6D…
+WALLETGATE_TRON_KEY=xpub6D…
+WALLETGATE_TON_ADDRESS=UQ…
 ```
 
 and a table with the **first address** of each coin. Keep that table: you'll compare it in step 8.
@@ -104,11 +104,11 @@ and a table with the **first address** of each coin. Keep that table: you'll com
 
 | your app | command |
 |---|---|
-| Python (aiogram, FastAPI, Flask, Django) | `pip install selfpay` |
-| Node.js (grammY, Telegraf, discord.js, Express, Next.js) | `npm install selfpay` |
-| PHP, Laravel | `composer require selfpay/selfpay` |
-| shared hosting without Composer | upload the release zip `selfpay-php.zip` and `require 'selfpay/autoload.php';` |
-| WordPress / WooCommerce | upload the release zip `selfpay-woocommerce.zip` as a plugin |
+| Python (aiogram, FastAPI, Flask, Django) | `pip install walletgate` |
+| Node.js (grammY, Telegraf, discord.js, Express, Next.js) | `npm install walletgate` |
+| PHP, Laravel | `composer require walletgate/walletgate` |
+| shared hosting without Composer | upload the release zip `walletgate-php.zip` and `require 'walletgate/autoload.php';` |
+| WordPress / WooCommerce | upload the release zip `walletgate-woocommerce.zip` as a plugin |
 
 ## 6. Configure
 
@@ -117,14 +117,14 @@ Paste the block from step 4 into your server's environment: a `.env` file, your 
 
 | setting | what it does | default |
 |---|---|---|
-| `SELFPAY_STORE` | where orders live: `sqlite:///path/selfpay.db`, `mysql://user:pass@host/db`, `postgresql://user:pass@host/db`, `mongodb://host/db` | `sqlite:selfpay.db` in the working folder |
-| `SELFPAY_CHAINS` | which chains to offer and in what order, e.g. `tron bsc polygon base ton` | every chain with a key |
-| `SELFPAY_COINS` | only these coins, e.g. `usdttrc usdtbep usdcbase ton` | all coins on those chains |
-| `SELFPAY_ORDER_MINUTES` | time to pay | `120` |
-| `SELFPAY_TOLERANCE_PERCENT` | how much short still counts (exchange fees) | `1` |
-| `SELFPAY_TRONGRID_API_KEY`, `SELFPAY_TONCENTER_API_KEY` | free keys from trongrid.io / toncenter.com if checks get rate-limited | none |
-| `SELFPAY_<CHAIN>_API` | your own node(s) instead of the public ones, space-separated, e.g. `SELFPAY_BSC_API` | public endpoints |
-| `SELFPAY_<CHAIN>_CONFIRMATIONS` | blocks to wait, e.g. `SELFPAY_BTC_CONFIRMATIONS=2` | per chain |
+| `WALLETGATE_STORE` | where orders live: `sqlite:///path/walletgate.db`, `mysql://user:pass@host/db`, `postgresql://user:pass@host/db`, `mongodb://host/db` | `sqlite:walletgate.db` in the working folder |
+| `WALLETGATE_CHAINS` | which chains to offer and in what order, e.g. `tron bsc polygon base ton` | every chain with a key |
+| `WALLETGATE_COINS` | only these coins, e.g. `usdttrc usdtbep usdcbase ton` | all coins on those chains |
+| `WALLETGATE_ORDER_MINUTES` | time to pay | `120` |
+| `WALLETGATE_TOLERANCE_PERCENT` | how much short still counts (exchange fees) | `1` |
+| `WALLETGATE_TRONGRID_API_KEY`, `WALLETGATE_TONCENTER_API_KEY` | free keys from trongrid.io / toncenter.com if checks get rate-limited | none |
+| `WALLETGATE_<CHAIN>_API` | your own node(s) instead of the public ones, space-separated, e.g. `WALLETGATE_BSC_API` | public endpoints |
+| `WALLETGATE_<CHAIN>_CONFIRMATIONS` | blocks to wait, e.g. `WALLETGATE_BTC_CONFIRMATIONS=2` | per chain |
 
 Keep the SQLite file outside your public web folder. Use MySQL, PostgreSQL or MongoDB when more than one server runs
 your app, and on serverless platforms (Vercel, Lambda), which have no lasting disk.
@@ -137,7 +137,7 @@ widget from `/widget`), deliver in the paid handler, and keep the watcher runnin
 **Python**
 
 ```python
-from selfpay import Gateway
+from walletgate import Gateway
 
 gateway = Gateway.from_env()
 
@@ -154,7 +154,7 @@ For asyncio bots (aiogram), use `asyncio.create_task(gateway.run())` and `await 
 **Node.js**
 
 ```js
-const { Gateway } = require("selfpay");
+const { Gateway } = require("walletgate");
 const gateway = Gateway.fromEnv();
 gateway.onPaid(async (order) => activatePlan(order.customer_id, order.ref));
 const order = await gateway.createOrder({ usd: 4, coin: "usdttrc", ref: "plan-month", customerId: userId });
@@ -163,12 +163,12 @@ gateway.start();
 
 On Vercel or other serverless hosts, skip `start()` and call `gateway.checkDue()` from a cron route every minute.
 
-**PHP** (shared hosting): a file `selfpay.php` that builds the gateway, registers `onPaid` and ends with
+**PHP** (shared hosting): a file `walletgate.php` that builds the gateway, registers `onPaid` and ends with
 `return $gateway;` (see `examples/php/checkout`). The checkout page's status endpoint calls `$gateway->checkOrder($id)`,
 and a cron job checks everything else. In cPanel > Cron Jobs, "Once per minute":
 
 ```
-php /home/YOU/public_html/vendor/bin/selfpay-check /home/YOU/public_html/selfpay.php
+php /home/YOU/public_html/vendor/bin/walletgate-check /home/YOU/public_html/walletgate.php
 ```
 
 Laravel: `Schedule::call(fn () => app(Gateway::class)->checkDue())->everyMinute();` in `routes/console.php`.
@@ -196,10 +196,10 @@ Each order on an address-per-order chain has its own address (wallet index 1, 2,
 - **Bitcoin and Litecoin**: restore the same words in Sparrow or Electrum (BTC) / Electrum-LTC (LTC), choosing BIP39
   and the same address type as in setup, then raise the gap limit to a few hundred (Electrum: Console,
   `wallet.change_gap_limit(500)`; Sparrow: Settings > Gap limit). Unpaid orders leave unused addresses, and the gap
-  limit makes the app look past them. All payments then show as one balance. `selfpay-wallet keys btc 5 --type p2wpkh`
+  limit makes the app look past them. All payments then show as one balance. `walletgate-tools keys btc 5 --type p2wpkh`
   prints a single address's key if you prefer Electrum's sweep.
-- **EVM chains and TRON**: `selfpay-wallet sweep <chain>` shows what it would collect into your main address, for
-  example `selfpay-wallet sweep bsc --store sqlite:///path/selfpay.db`, or `--from paid.json` with the output of
+- **EVM chains and TRON**: `walletgate-tools sweep <chain>` shows what it would collect into your main address, for
+  example `walletgate-tools sweep bsc --store sqlite:///path/walletgate.db`, or `--from paid.json` with the output of
   `gateway.export_paid("bsc")` saved as JSON. Add `--go` to send. Keep a little of the chain's own coin on the main
   address for gas (BNB on BSC, POL on Polygon, ETH on Base/Arbitrum/Optimism/Ethereum, TRX on TRON). Sweeps on BSC,
   Polygon, Base, Arbitrum, Optimism and the other L2s cost cents (the tool adds the L1 data fee where a chain charges
@@ -231,7 +231,7 @@ What to tell customers (the widget already says most of it):
 
 - The server holds only public keys and addresses. A leak can't steal money, but it lets anyone see your wallet's
   addresses and balances, so keep the `.env` private.
-- Keep the recovery phrase offline. selfpay never asks for it on the server.
+- Keep the recovery phrase offline. walletgate never asks for it on the server.
 - Back up the store. It holds the address counter and the order history. If it's lost, new orders still skip used
   addresses (they are checked on-chain), but the record of paid orders is gone, and the sweep tool needs `--indexes`.
 

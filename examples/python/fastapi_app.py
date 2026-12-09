@@ -7,7 +7,7 @@ from fastapi import FastAPI, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from selfpay import Gateway, SelfpayError
+from walletgate import Gateway, WalletgateError
 
 gateway = Gateway.from_env()
 
@@ -39,7 +39,7 @@ def shop():
 async def checkout(coin: str = Form(...)):
     try:
         order = await gateway.acreate_order(usd=4, coin=coin, ref="ebook-42")
-    except SelfpayError as e:
+    except WalletgateError as e:
         raise HTTPException(400, str(e))
     return RedirectResponse(f"/pay/{order['id']}", status_code=303)
 
@@ -50,8 +50,8 @@ async def pay(order_id: str):
     if not order:
         raise HTTPException(404)
     return f"""<!doctype html><meta name="viewport" content="width=device-width">
-<div id="pay"></div><script src="/static/selfpay-widget.js"></script>
-<script>SelfpayWidget.mount("#pay", {{order: {json.dumps(order)}, statusUrl: "/api/orders/{order_id}"}});</script>"""
+<div id="pay"></div><script src="/static/walletgate-widget.js"></script>
+<script>WalletgateWidget.mount("#pay", {{order: {json.dumps(order)}, statusUrl: "/api/orders/{order_id}"}});</script>"""
 
 
 @app.get("/api/orders/{order_id}")

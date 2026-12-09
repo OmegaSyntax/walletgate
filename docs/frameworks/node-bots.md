@@ -1,7 +1,7 @@
 # grammY, Telegraf, discord.js (Node.js)
 
 ```js
-const { Gateway } = require("selfpay");
+const { Gateway } = require("walletgate");
 const gateway = Gateway.fromEnv();
 gateway.onPaid(async (order) => bot.api.sendMessage(Number(order.customer_id), "Paid, thank you!"));
 gateway.start();

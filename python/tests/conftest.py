@@ -6,9 +6,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from selfpay import Gateway, Seen
+from walletgate import Gateway, Seen
 
-VECTORS = json.loads((Path(__file__).resolve().parent.parent / "selfpay" / "data" / "vectors.json").read_text("utf-8"))
+VECTORS = json.loads((Path(__file__).resolve().parent.parent / "walletgate" / "data" / "vectors.json").read_text("utf-8"))
 KEYS = {(k["family"], k["kind"]): k for k in VECTORS["keys"]}
 EVM_KEY = KEYS[("evm", "evm")]["key"]
 TRON_KEY = KEYS[("tron", "tron")]["key"]

@@ -1,6 +1,6 @@
 const express = require("express");
 const path = require("node:path");
-const { Gateway, SelfpayError } = require("selfpay");
+const { Gateway, WalletgateError } = require("walletgate");
 
 const gateway = Gateway.fromEnv();
 gateway.onPaid(async (order) => {
@@ -21,7 +21,7 @@ app.post("/checkout", async (req, res) => {
     const order = await gateway.createOrder({ usd: 4, coin: String(req.body.coin ?? ""), ref: "ebook-42" });
     res.redirect(303, `/pay/${order.id}`);
   } catch (e) {
-    if (e instanceof SelfpayError) return res.status(400).send(e.message);
+    if (e instanceof WalletgateError) return res.status(400).send(e.message);
     throw e;
   }
 });
@@ -30,8 +30,8 @@ app.get("/pay/:id", async (req, res) => {
   const order = await gateway.getOrder(req.params.id);
   if (!order) return res.sendStatus(404);
   res.send(`<!doctype html><meta name="viewport" content="width=device-width">
-<div id="pay"></div><script src="/static/selfpay-widget.js"></script>
-<script>SelfpayWidget.mount("#pay", {order: ${JSON.stringify(order)}, statusUrl: "/api/orders/${order.id}"});</script>`);
+<div id="pay"></div><script src="/static/walletgate-widget.js"></script>
+<script>WalletgateWidget.mount("#pay", {order: ${JSON.stringify(order)}, statusUrl: "/api/orders/${order.id}"});</script>`);
 });
 
 app.get("/api/orders/:id", async (req, res) => {

@@ -2,32 +2,32 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
-class SelfpayError extends \RuntimeException
+class WalletgateError extends \RuntimeException
 {
 }
 
-class ConfigError extends SelfpayError
+class ConfigError extends WalletgateError
 {
 }
 
-class OrderError extends SelfpayError
+class OrderError extends WalletgateError
 {
 }
 
-class LimitError extends SelfpayError
+class LimitError extends WalletgateError
 {
 }
 
-class ChainError extends SelfpayError
+class ChainError extends WalletgateError
 {
 }
 
-class PriceError extends SelfpayError
+class PriceError extends WalletgateError
 {
 }
 
-class TagTaken extends SelfpayError
+class TagTaken extends WalletgateError
 {
 }

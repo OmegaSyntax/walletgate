@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
 final class Chains
 {

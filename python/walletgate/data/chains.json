@@ -9,11 +9,11 @@
     "01b26ef6": "p2sh-p2wpkh"
   },
   "families": {
-    "btc": {"model": "A", "kind": "utxo", "env": "SELFPAY_BTC_KEY", "coin_type": 0, "hrp": "bc", "p2pkh": 0, "p2sh": 5, "types": ["p2wpkh", "p2tr", "p2sh-p2wpkh", "p2pkh"], "label": "Bitcoin"},
-    "ltc": {"model": "A", "kind": "utxo", "env": "SELFPAY_LTC_KEY", "coin_type": 2, "hrp": "ltc", "p2pkh": 48, "p2sh": 50, "types": ["p2wpkh", "p2sh-p2wpkh", "p2pkh"], "label": "Litecoin"},
-    "evm": {"model": "A", "kind": "evm", "env": "SELFPAY_EVM_KEY", "coin_type": 60, "label": "EVM (every EVM chain)"},
-    "tron": {"model": "A", "kind": "tron", "env": "SELFPAY_TRON_KEY", "coin_type": 195, "label": "TRON"},
-    "ton": {"model": "B", "kind": "ton", "env": "SELFPAY_TON_ADDRESS", "memo_kind": "comment", "label": "TON"}
+    "btc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_BTC_KEY", "coin_type": 0, "hrp": "bc", "p2pkh": 0, "p2sh": 5, "types": ["p2wpkh", "p2tr", "p2sh-p2wpkh", "p2pkh"], "label": "Bitcoin"},
+    "ltc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_LTC_KEY", "coin_type": 2, "hrp": "ltc", "p2pkh": 48, "p2sh": 50, "types": ["p2wpkh", "p2sh-p2wpkh", "p2pkh"], "label": "Litecoin"},
+    "evm": {"model": "A", "kind": "evm", "env": "WALLETGATE_EVM_KEY", "coin_type": 60, "label": "EVM (every EVM chain)"},
+    "tron": {"model": "A", "kind": "tron", "env": "WALLETGATE_TRON_KEY", "coin_type": 195, "label": "TRON"},
+    "ton": {"model": "B", "kind": "ton", "env": "WALLETGATE_TON_ADDRESS", "memo_kind": "comment", "label": "TON"}
   },
   "default_order": ["tron", "bsc", "polygon", "base", "arbitrum", "optimism", "avalanche", "sonic", "celo", "linea", "zksync", "scroll", "mantle", "unichain", "worldchain", "gnosis", "ltc", "ton", "ethereum", "btc"],
   "chains": [

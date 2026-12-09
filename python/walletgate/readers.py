@@ -12,7 +12,7 @@ from . import _crypto as c
 from .errors import ChainError
 from .keys import ton_raw
 
-log = logging.getLogger("selfpay")
+log = logging.getLogger("walletgate")
 
 TON_LOOKBACK = 5 * 86400
 TAG_CACHE_SECONDS = 15
@@ -30,7 +30,7 @@ class Seen:
 def http_json(url, body=None, headers=None, timeout=20):
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(url, data, {
-        "User-Agent": "selfpay/0.1", "Accept": "application/json",
+        "User-Agent": "walletgate/0.1", "Accept": "application/json",
         **({"Content-Type": "application/json"} if body is not None else {}), **(headers or {}),
     })
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -39,7 +39,7 @@ def http_json(url, body=None, headers=None, timeout=20):
 
 
 def http_text(url, headers=None, timeout=20):
-    request = urllib.request.Request(url, None, {"User-Agent": "selfpay/0.1", **(headers or {})})
+    request = urllib.request.Request(url, None, {"User-Agent": "walletgate/0.1", **(headers or {})})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read().decode()
 
@@ -75,7 +75,7 @@ class Readers:
                     if attempt == 0 and (getattr(e, "code", None) == 429 or "HTTP 429" in str(e)):
                         self.sleep(RATE_LIMIT_PAUSE)
                         continue
-                    log.warning("selfpay: %s endpoint %s failed: %r", chain.id, url, e)
+                    log.warning("walletgate: %s endpoint %s failed: %r", chain.id, url, e)
                     break
         raise ChainError(f"every {chain.id} endpoint failed, last error: {error!r}")
 

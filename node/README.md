@@ -1,15 +1,15 @@
-# selfpay for Node.js
+# walletgate for Node.js
 
 Self-custody crypto payments inside your bot or web app. No payment server, no provider, no custody:
 each order gets an address from your own wallet's public key (or your wallet address plus a memo), and
-selfpay reads the public blockchain to see when it is paid. Node 18+, no native addons.
+walletgate reads the public blockchain to see when it is paid. Node 18+, no native addons.
 
 ```bash
-npm install selfpay
+npm install walletgate
 ```
 
 ```js
-const { Gateway } = require("selfpay");
+const { Gateway } = require("walletgate");
 
 const gateway = Gateway.fromEnv();
 gateway.onPaid(async (order) => {
@@ -24,7 +24,7 @@ gateway.start();
 
 Serverless (Vercel, Lambda): skip `start()` and call `await gateway.checkDue()` from a cron route.
 
-Store: `SELFPAY_STORE=sqlite:selfpay.db` (Node 22.13+ built-in SQLite, or install `better-sqlite3`),
+Store: `WALLETGATE_STORE=sqlite:walletgate.db` (Node 22.13+ built-in SQLite, or install `better-sqlite3`),
 `postgresql://…` (install `pg`), `mysql://…` (install `mysql2`), `mongodb://…` (install `mongodb`), or `memory:` for tests.
 
-Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/selfpay
+Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/walletgate

@@ -1,8 +1,8 @@
 <div id="pay"></div>
-<script src="{{ asset('selfpay-widget.js') }}"></script>
+<script src="{{ asset('walletgate-widget.js') }}"></script>
 <script>
-  SelfpayWidget.mount("#pay", {
+  WalletgateWidget.mount("#pay", {
     order: @json($order),
-    statusUrl: "{{ url('/api/selfpay/' . $order['id']) }}",
+    statusUrl: "{{ url('/api/walletgate/' . $order['id']) }}",
   });
 </script>

@@ -131,7 +131,7 @@ export class SqlStore implements Store {
   readonly orders: string;
   readonly counters: string;
 
-  constructor(private driver: SqlDriver, prefix = "selfpay_") {
+  constructor(private driver: SqlDriver, prefix = "walletgate_") {
     this.orders = `${prefix}orders`;
     this.counters = `${prefix}counters`;
   }
@@ -330,7 +330,7 @@ function loadSqlite(path: string): SqlDriver {
   };
 }
 
-export function sqliteStore(path = "selfpay.db", prefix?: string): SqlStore {
+export function sqliteStore(path = "walletgate.db", prefix?: string): SqlStore {
   return new SqlStore(loadSqlite(path), prefix);
 }
 
@@ -370,7 +370,7 @@ export class MongoStore implements Store {
   private orders: any;
   private counters: any;
 
-  constructor(db: any, prefix = "selfpay_") {
+  constructor(db: any, prefix = "walletgate_") {
     this.orders = db.collection(`${prefix}orders`);
     this.counters = db.collection(`${prefix}counters`);
   }
@@ -455,19 +455,19 @@ export class MongoStore implements Store {
 
 export function openStore(url?: string | Store | null): Store {
   if (url && typeof url !== "string") return url;
-  const text = (url || process.env.SELFPAY_STORE || "sqlite:selfpay.db").trim();
+  const text = (url || process.env.WALLETGATE_STORE || "sqlite:walletgate.db").trim();
   if (text === "memory" || text === "memory:") return new MemoryStore();
   if (text.startsWith("sqlite:")) {
     let path = text.slice("sqlite:".length);
     if (path.startsWith("///")) path = path.slice(3);
     else if (path.startsWith("//")) path = path.slice(2);
-    return sqliteStore(decodeURIComponent(path) || "selfpay.db");
+    return sqliteStore(decodeURIComponent(path) || "walletgate.db");
   }
   const scheme = text.split(":")[0];
   if (scheme === "mongodb" || scheme === "mongodb+srv") {
     const { MongoClient } = require("mongodb");
     const client = new MongoClient(text);
-    const name = new URL(text).pathname.replace(/^\//, "") || "selfpay";
+    const name = new URL(text).pathname.replace(/^\//, "") || "walletgate";
     return new MongoStore(client.db(name));
   }
   if (scheme === "postgres" || scheme === "postgresql") {
@@ -478,5 +478,5 @@ export function openStore(url?: string | Store | null): Store {
     const mysql = require("mysql2/promise");
     return mysqlStore(mysql.createPool(text.replace(/^mariadb:/, "mysql:")));
   }
-  throw new Error(`unknown store URL ${JSON.stringify(text)}: use sqlite:selfpay.db, memory:, mongodb://, postgresql:// or mysql://`);
+  throw new Error(`unknown store URL ${JSON.stringify(text)}: use sqlite:walletgate.db, memory:, mongodb://, postgresql:// or mysql://`);
 }

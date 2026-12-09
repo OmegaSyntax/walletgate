@@ -1,15 +1,15 @@
-# selfpay for Python
+# walletgate for Python
 
 Self-custody crypto payments inside your bot or web app. No payment server, no provider, no custody:
 each order gets an address from your own wallet's public key (or your wallet address plus a memo), and
-selfpay reads the public blockchain to see when it is paid.
+walletgate reads the public blockchain to see when it is paid.
 
 ```bash
-pip install selfpay
+pip install walletgate
 ```
 
 ```python
-from selfpay import Gateway
+from walletgate import Gateway
 
 gateway = Gateway.from_env()
 
@@ -25,4 +25,4 @@ gateway.start()
 
 Async apps: `await gateway.run()` as a task, and the `a*` methods (`await gateway.acreate_order(...)`).
 
-Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/selfpay
+Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/walletgate

@@ -7,7 +7,7 @@ from .amounts import normalize, parse
 from .errors import PriceError
 from .readers import http_json
 
-log = logging.getLogger("selfpay")
+log = logging.getLogger("walletgate")
 
 CACHE_SECONDS = 60
 
@@ -48,7 +48,7 @@ class Rates:
             try:
                 price = normalize(str(source(self.fetch, ticker)))
             except Exception as e:
-                log.warning("selfpay: %s price for %s failed: %r", name, coin.symbol, e)
+                log.warning("walletgate: %s price for %s failed: %r", name, coin.symbol, e)
                 continue
             if parse(price)[0] > 0:
                 with self._lock:

@@ -23,7 +23,7 @@ const seen = (total = 0n, confirmed = 0n, txids: string[] = []): Seen => ({ tota
 export const httpJson: FetchJson = async (url, body, headers) => {
   const response = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "User-Agent": "selfpay/0.1", Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
+    headers: { "User-Agent": "walletgate/0.1", Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(20000),
   });
@@ -33,7 +33,7 @@ export const httpJson: FetchJson = async (url, body, headers) => {
 };
 
 export const httpText: FetchText = async (url, headers) => {
-  const response = await fetch(url, { headers: { "User-Agent": "selfpay/0.1", ...headers }, signal: AbortSignal.timeout(20000) });
+  const response = await fetch(url, { headers: { "User-Agent": "walletgate/0.1", ...headers }, signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${new URL(url).host}`);
   return response.text();
 };
@@ -91,7 +91,7 @@ export class Readers {
             await this.sleep(RATE_LIMIT_PAUSE);
             continue;
           }
-          this.log.warn(`selfpay: ${chain.id} endpoint ${url} failed: ${(e as Error).message}`);
+          this.log.warn(`walletgate: ${chain.id} endpoint ${url} failed: ${(e as Error).message}`);
           break;
         }
       }

@@ -11,8 +11,8 @@ from Crypto.Hash import RIPEMD160, keccak
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
-from selfpay import _crypto as c
-from selfpay import keys
+from walletgate import _crypto as c
+from walletgate import keys
 
 MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 SEED = Bip39SeedGenerator(MNEMONIC).Generate()

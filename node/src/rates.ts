@@ -35,7 +35,7 @@ export class Rates implements PriceSource {
       try {
         price = normalize(String(await source(this.fetch, ticker)));
       } catch (e) {
-        this.log.warn(`selfpay: ${name} price for ${coin.symbol} failed: ${(e as Error).message}`);
+        this.log.warn(`walletgate: ${name} price for ${coin.symbol} failed: ${(e as Error).message}`);
         continue;
       }
       if (parse(price)[0] > 0n) {

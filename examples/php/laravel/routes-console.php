@@ -1,6 +1,6 @@
 <?php
 
 use Illuminate\Support\Facades\Schedule;
-use Selfpay\Gateway;
+use Walletgate\Gateway;
 
-Schedule::call(fn () => app(Gateway::class)->checkDue())->everyMinute()->name('selfpay')->withoutOverlapping();
+Schedule::call(fn () => app(Gateway::class)->checkDue())->everyMinute()->name('walletgate')->withoutOverlapping();

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
 interface PriceSource
 {
@@ -53,7 +53,7 @@ final class Rates implements PriceSource
             try {
                 $value = Amounts::normalize($source($this->fetch, $ticker));
             } catch (\Throwable $e) {
-                ($this->log)("selfpay: $name price for {$coin['symbol']} failed: {$e->getMessage()}");
+                ($this->log)("walletgate: $name price for {$coin['symbol']} failed: {$e->getMessage()}");
                 continue;
             }
             if (!BigMath::isZero(Amounts::parse($value)[0])) {

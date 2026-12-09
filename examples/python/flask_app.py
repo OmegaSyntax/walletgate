@@ -2,7 +2,7 @@ import json
 
 from flask import Flask, abort, jsonify, redirect, request
 
-from selfpay import Gateway, SelfpayError
+from walletgate import Gateway, WalletgateError
 
 gateway = Gateway.from_env()
 app = Flask(__name__, static_folder="../../widget", static_url_path="/static")
@@ -24,7 +24,7 @@ def shop():
 def checkout():
     try:
         order = gateway.create_order(usd=4, coin=request.form.get("coin", ""), ref="ebook-42")
-    except SelfpayError as e:
+    except WalletgateError as e:
         return str(e), 400
     return redirect(f"/pay/{order['id']}", code=303)
 
@@ -33,8 +33,8 @@ def checkout():
 def pay(order_id):
     order = gateway.get_order(order_id) or abort(404)
     return f"""<!doctype html><meta name="viewport" content="width=device-width">
-<div id="pay"></div><script src="/static/selfpay-widget.js"></script>
-<script>SelfpayWidget.mount("#pay", {{order: {json.dumps(order)}, statusUrl: "/api/orders/{order_id}"}});</script>"""
+<div id="pay"></div><script src="/static/walletgate-widget.js"></script>
+<script>WalletgateWidget.mount("#pay", {{order: {json.dumps(order)}, statusUrl: "/api/orders/{order_id}"}});</script>"""
 
 
 @app.get("/api/orders/<order_id>")

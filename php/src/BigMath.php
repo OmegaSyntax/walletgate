@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
 final class BigMath
 {
@@ -25,7 +25,7 @@ final class BigMath
             } elseif (extension_loaded('bcmath')) {
                 self::$gmp = false;
             } else {
-                throw new ConfigError('selfpay needs the gmp or bcmath PHP extension (ask your host to enable one)');
+                throw new ConfigError('walletgate needs the gmp or bcmath PHP extension (ask your host to enable one)');
             }
         }
         return self::$gmp;

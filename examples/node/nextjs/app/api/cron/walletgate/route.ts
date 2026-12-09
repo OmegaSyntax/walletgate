@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gateway } from "../../../../lib/selfpay";
+import { gateway } from "../../../../lib/walletgate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

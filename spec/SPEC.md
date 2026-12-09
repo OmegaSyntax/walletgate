@@ -1,4 +1,4 @@
-# selfpay specification
+# walletgate specification
 
 This is the behaviour every implementation (Python, Node.js, PHP) follows. `chains.json` is the single source of truth
 for chains, coins, contracts, decimals, confirmations, endpoints, price ids and payment URI formats. `vectors.json` holds
@@ -36,11 +36,11 @@ open orders on that chain for 15 s.
 
 | family | model | address | key setting |
 |---|---|---|---|
-| btc | A | p2wpkh `bc1q`, p2tr `bc1p` (BIP86), p2sh-p2wpkh `3…`, p2pkh `1…` | `SELFPAY_BTC_KEY=[type:]xpub…` (no type: zpub → p2wpkh, ypub → p2sh-p2wpkh, else p2pkh) |
-| ltc | A | p2wpkh `ltc1q`, p2sh-p2wpkh `M…`, p2pkh `L…` | `SELFPAY_LTC_KEY` |
-| evm | A | keccak256(uncompressed pubkey)[12:], EIP-55; one key for every EVM chain | `SELFPAY_EVM_KEY` |
-| tron | A | base58check(0x41 ‖ the EVM 20 bytes) | `SELFPAY_TRON_KEY` |
-| ton | B | the merchant's wallet, shown non-bounceable (`UQ…`) | `SELFPAY_TON_ADDRESS` |
+| btc | A | p2wpkh `bc1q`, p2tr `bc1p` (BIP86), p2sh-p2wpkh `3…`, p2pkh `1…` | `WALLETGATE_BTC_KEY=[type:]xpub…` (no type: zpub → p2wpkh, ypub → p2sh-p2wpkh, else p2pkh) |
+| ltc | A | p2wpkh `ltc1q`, p2sh-p2wpkh `M…`, p2pkh `L…` | `WALLETGATE_LTC_KEY` |
+| evm | A | keccak256(uncompressed pubkey)[12:], EIP-55; one key for every EVM chain | `WALLETGATE_EVM_KEY` |
+| tron | A | base58check(0x41 ‖ the EVM 20 bytes) | `WALLETGATE_TRON_KEY` |
+| ton | B | the merchant's wallet, shown non-bounceable (`UQ…`) | `WALLETGATE_TON_ADDRESS` |
 
 ## Readers
 
@@ -108,6 +108,6 @@ MongoDB (Python, Node.js).
   blocks, inside what pruned nodes keep), `gas`, `explorer`, `l1_fee` (`op` for OP-stack, `scroll` for Scroll), and
   coin entries. Only add a stablecoin whose contract you found on the issuer's own list (Circle, Tether, USDT0) **and**
   confirmed on-chain (symbol, decimals, large `totalSupply`). Add the id to `default_order`, run
-  `python spec/sync.py`, and the live test (`SELFPAY_LIVE=1 pytest python/tests/test_live.py`).
+  `python spec/sync.py`, and the live test (`WALLETGATE_LIVE=1 pytest python/tests/test_live.py`).
 - **A new family** (DOGE, Cosmos, Solana, …) needs code in all three languages, vectors from `make_vectors.py`, and a
   reader with mocked tests.

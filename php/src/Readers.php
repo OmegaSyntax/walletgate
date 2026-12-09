@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
-use Selfpay\BigMath as M;
+use Walletgate\BigMath as M;
 
 final class Seen
 {
@@ -77,7 +77,7 @@ final class Readers implements ChainReader
                         ($this->sleep)(self::RATE_LIMIT_PAUSE);
                         continue;
                     }
-                    ($this->log)("selfpay: {$chain['id']} endpoint $url failed: {$e->getMessage()}");
+                    ($this->log)("walletgate: {$chain['id']} endpoint $url failed: {$e->getMessage()}");
                     break;
                 }
             }

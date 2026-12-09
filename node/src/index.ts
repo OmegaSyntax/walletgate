@@ -9,4 +9,4 @@ export type { Store, Order, SqlDriver } from "./store";
 export { CHAINS, COINS, DEFAULT_ORDER } from "./chains";
 export type { Chain, Coin } from "./chains";
 export { AccountKey, TonAddress, selftest } from "./keys";
-export { SelfpayError, ConfigError, OrderError, LimitError, ChainError, PriceError } from "./errors";
+export { WalletgateError, ConfigError, OrderError, LimitError, ChainError, PriceError } from "./errors";

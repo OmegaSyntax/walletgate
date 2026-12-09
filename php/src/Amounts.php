@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
-use Selfpay\BigMath as M;
+use Walletgate\BigMath as M;
 
 final class Amounts
 {

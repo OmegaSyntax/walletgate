@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Selfpay;
+namespace Walletgate;
 
-use Selfpay\BigMath as M;
+use Walletgate\BigMath as M;
 
 final class Crypto
 {
@@ -182,7 +182,7 @@ final class Crypto
     public static function keccak256(string $data): string
     {
         if (PHP_INT_SIZE !== 8) {
-            throw new ConfigError('selfpay needs 64-bit PHP');
+            throw new ConfigError('walletgate needs 64-bit PHP');
         }
         if (self::$rc === null) {
             $hex = ['0000000000000001', '0000000000008082', '800000000000808a', '8000000080008000', '000000000000808b',

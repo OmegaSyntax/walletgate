@@ -13,31 +13,31 @@ const makers: [string, () => Promise<Store | null>][] = [
   ["memory", async () => new MemoryStore()],
   ["sqlite", async () => {
     try {
-      return sqliteStore(join(mkdtempSync(join(tmpdir(), "selfpay-")), "store.db"));
+      return sqliteStore(join(mkdtempSync(join(tmpdir(), "walletgate-")), "store.db"));
     } catch {
       return null;
     }
   }],
   ["postgres", async () => {
-    if (!process.env.SELFPAY_TEST_POSTGRES) return null;
+    if (!process.env.WALLETGATE_TEST_POSTGRES) return null;
     const { Pool } = require("pg");
-    const pool = new Pool({ connectionString: process.env.SELFPAY_TEST_POSTGRES });
+    const pool = new Pool({ connectionString: process.env.WALLETGATE_TEST_POSTGRES });
     closers.push(() => pool.end());
     return postgresStore(pool, `n${Date.now()}_`);
   }],
   ["mysql", async () => {
-    if (!process.env.SELFPAY_TEST_MYSQL) return null;
-    const pool = require("mysql2/promise").createPool(process.env.SELFPAY_TEST_MYSQL);
+    if (!process.env.WALLETGATE_TEST_MYSQL) return null;
+    const pool = require("mysql2/promise").createPool(process.env.WALLETGATE_TEST_MYSQL);
     closers.push(() => pool.end());
     return mysqlStore(pool, `n${Date.now()}_`);
   }],
   ["mongo", async () => {
-    if (!process.env.SELFPAY_TEST_MONGO) return null;
+    if (!process.env.WALLETGATE_TEST_MONGO) return null;
     const { MongoClient } = require("mongodb");
-    const client = new MongoClient(process.env.SELFPAY_TEST_MONGO);
+    const client = new MongoClient(process.env.WALLETGATE_TEST_MONGO);
     await client.connect();
     closers.push(() => client.close());
-    return new MongoStore(client.db("selfpay_test"), `n${Date.now()}_`);
+    return new MongoStore(client.db("walletgate_test"), `n${Date.now()}_`);
   }],
 ];
 

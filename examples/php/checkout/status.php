@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$gateway = require __DIR__ . '/selfpay.php';
+$gateway = require __DIR__ . '/walletgate.php';
 $order = $gateway->checkOrder((string) ($_GET['id'] ?? ''));
 header('Content-Type: application/json');
 header('Cache-Control: no-store');

@@ -152,7 +152,7 @@ test("onPaid fires exactly once with concurrent watchers on one SQLite file", as
     sqlite = false;
   }
   if (!sqlite) return t.skip("no node:sqlite here");
-  const file = join(mkdtempSync(join(tmpdir(), "selfpay-")), "race.db");
+  const file = join(mkdtempSync(join(tmpdir(), "walletgate-")), "race.db");
   const reader = new FakeReader();
   const clock = new Clock();
   const paid: string[] = [];
@@ -167,7 +167,7 @@ test("onPaid fires exactly once with concurrent watchers on one SQLite file", as
 
 test("config errors are clear", () => {
   assert.throws(() => new Gateway({ keys: { evm: "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi" }, store: "memory:" }),
-    (e: Error) => e instanceof ConfigError && e.message.includes("SELFPAY_EVM_KEY"));
+    (e: Error) => e instanceof ConfigError && e.message.includes("WALLETGATE_EVM_KEY"));
   assert.throws(() => new Gateway({ keys: { evm: EVM_KEY }, chains: "bsc nochain", coins: "usdtbep fake", store: "memory:" }),
     (e: Error) => e.message.includes("nochain") && e.message.includes("fake"));
   assert.throws(() => new Gateway({ addresses: { ton: "EQAPFyIwffTZLTX-3G6NWyiPMCPclwOtdus0vgD_xs32eUKA" }, store: "memory:" }), ConfigError);
@@ -178,9 +178,9 @@ test("chain and coin selection, fromEnv", () => {
   assert.deepEqual(gateway.listChains().map((c) => c.chain), ["ton", "bsc"]);
   assert.deepEqual(gateway.listChains()[0].coins.map((c) => c.id), ["ton"]);
   const env = {
-    SELFPAY_EVM_KEY: EVM_KEY, SELFPAY_TRON_KEY: TRON_KEY, SELFPAY_TON_ADDRESS: TON_ADDRESS, SELFPAY_CHAINS: "bsc,tron",
-    SELFPAY_ORDER_MINUTES: "30", SELFPAY_TOLERANCE_PERCENT: "0.5", SELFPAY_BSC_API: "https://a.example https://b.example",
-    SELFPAY_BSC_CONFIRMATIONS: "20", SELFPAY_TRONGRID_API_KEY: "k", SELFPAY_STORE: "memory:",
+    WALLETGATE_EVM_KEY: EVM_KEY, WALLETGATE_TRON_KEY: TRON_KEY, WALLETGATE_TON_ADDRESS: TON_ADDRESS, WALLETGATE_CHAINS: "bsc,tron",
+    WALLETGATE_ORDER_MINUTES: "30", WALLETGATE_TOLERANCE_PERCENT: "0.5", WALLETGATE_BSC_API: "https://a.example https://b.example",
+    WALLETGATE_BSC_CONFIRMATIONS: "20", WALLETGATE_TRONGRID_API_KEY: "k", WALLETGATE_STORE: "memory:",
   };
   const fromEnv = Gateway.fromEnv(env, { logger: quiet });
   assert.deepEqual(Object.keys(fromEnv.chains), ["bsc", "tron"]);

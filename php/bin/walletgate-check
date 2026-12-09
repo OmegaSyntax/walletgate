@@ -11,19 +11,19 @@ foreach ([__DIR__ . '/../../../autoload.php', __DIR__ . '/../vendor/autoload.php
 }
 
 $files = array_values(array_filter(array_slice($argv, 1), fn ($a) => !str_starts_with($a, '-')));
-$bootstrap = $files[0] ?? (getenv('SELFPAY_BOOTSTRAP') ?: getcwd() . '/selfpay.php');
+$bootstrap = $files[0] ?? (getenv('WALLETGATE_BOOTSTRAP') ?: getcwd() . '/walletgate.php');
 if (!is_file($bootstrap)) {
-    fwrite(STDERR, "selfpay-check: give the file that returns your configured Gateway, e.g.\n"
-        . "  php vendor/bin/selfpay-check /home/you/site/selfpay.php\n"
+    fwrite(STDERR, "walletgate-check: give the file that returns your configured Gateway, e.g.\n"
+        . "  php vendor/bin/walletgate-check /home/you/site/walletgate.php\n"
         . "That file builds the gateway, registers onPaid, and ends with: return \$gateway;\n");
     exit(2);
 }
 $gateway = require $bootstrap;
-if (!$gateway instanceof Selfpay\Gateway) {
-    fwrite(STDERR, "selfpay-check: $bootstrap must end with: return \$gateway;\n");
+if (!$gateway instanceof Walletgate\Gateway) {
+    fwrite(STDERR, "walletgate-check: $bootstrap must end with: return \$gateway;\n");
     exit(2);
 }
-$lock = fopen(sys_get_temp_dir() . '/selfpay-check-' . md5(realpath($bootstrap)) . '.lock', 'c');
+$lock = fopen(sys_get_temp_dir() . '/walletgate-check-' . md5(realpath($bootstrap)) . '.lock', 'c');
 if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);
 }

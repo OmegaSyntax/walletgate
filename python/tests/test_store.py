@@ -3,10 +3,10 @@ import threading
 
 import pytest
 
-from selfpay import open_store
-from selfpay.store import TagTaken
+from walletgate import open_store
+from walletgate.store import TagTaken
 
-URLS = ["memory:", "sqlite"] + [os.environ[k] for k in ("SELFPAY_TEST_POSTGRES", "SELFPAY_TEST_MYSQL", "SELFPAY_TEST_MONGO") if os.environ.get(k)]
+URLS = ["memory:", "sqlite"] + [os.environ[k] for k in ("WALLETGATE_TEST_POSTGRES", "WALLETGATE_TEST_MYSQL", "WALLETGATE_TEST_MONGO") if os.environ.get(k)]
 
 
 @pytest.fixture(params=URLS)
@@ -24,9 +24,9 @@ def store(request, tmp_path):
 def _mongo(url, prefix):
     from pymongo import MongoClient
 
-    from selfpay.store import MongoStore
+    from walletgate.store import MongoStore
 
-    return MongoStore(MongoClient(url)["selfpay_test"], prefix)
+    return MongoStore(MongoClient(url)["walletgate_test"], prefix)
 
 
 def order(i, **fields):

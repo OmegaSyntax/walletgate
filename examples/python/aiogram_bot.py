@@ -6,7 +6,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from selfpay import Gateway, SelfpayError
+from walletgate import Gateway, WalletgateError
 
 PLAN_USD = 4
 bot = Bot(os.environ["BOT_TOKEN"])
@@ -50,7 +50,7 @@ async def start_order(query: CallbackQuery):
     try:
         order = await gateway.acreate_order(usd=PLAN_USD, coin=query.data[5:], ref=f"month:{query.from_user.id}",
                                             customer_id=query.from_user.id)
-    except SelfpayError as e:
+    except WalletgateError as e:
         return await query.message.edit_text(f"Couldn't start the payment: {html.escape(str(e))}")
     await query.message.edit_text(order_text(order), parse_mode="HTML")
 

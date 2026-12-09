@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-$gateway = require __DIR__ . '/selfpay.php';
+$gateway = require __DIR__ . '/walletgate.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $order = $gateway->createOrder(usd: 4, coin: (string) ($_POST['coin'] ?? ''), ref: 'ebook-42');
         header('Location: pay.php?id=' . urlencode($order['id']), true, 303);
         exit;
-    } catch (Selfpay\SelfpayError $e) {
+    } catch (Walletgate\WalletgateError $e) {
         $error = $e->getMessage();
     }
 }

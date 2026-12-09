@@ -97,7 +97,7 @@ class MemoryStore:
 
 
 class SQLStore:
-    def __init__(self, connect, dialect, prefix="selfpay_"):
+    def __init__(self, connect, dialect, prefix="walletgate_"):
         self._connect = connect
         self._dialect = dialect
         self._conn = None
@@ -271,7 +271,7 @@ class SQLStore:
 
 
 class MongoStore:
-    def __init__(self, database, prefix="selfpay_"):
+    def __init__(self, database, prefix="walletgate_"):
         from pymongo import ASCENDING, DESCENDING
 
         self._orders = database[f"{prefix}orders"]
@@ -343,7 +343,7 @@ class MongoStore:
         return [self._doc(d) for d in self._orders.find(query).sort("updated_at", -1).limit(int(limit))]
 
 
-def sqlite_store(path="selfpay.db"):
+def sqlite_store(path="walletgate.db"):
     import sqlite3
 
     def connect():
@@ -356,7 +356,7 @@ def sqlite_store(path="selfpay.db"):
 
 def open_store(url=None):
     if url is None or isinstance(url, str) and not url.strip():
-        url = os.environ.get("SELFPAY_STORE") or "sqlite:///selfpay.db"
+        url = os.environ.get("WALLETGATE_STORE") or "sqlite:///walletgate.db"
     if not isinstance(url, str):
         return url
     url = url.strip()
@@ -368,12 +368,12 @@ def open_store(url=None):
             path = path[3:]
         elif path.startswith("//"):
             path = path[2:]
-        return sqlite_store(unquote(path) or "selfpay.db")
+        return sqlite_store(unquote(path) or "walletgate.db")
     if url.startswith(("mongodb://", "mongodb+srv://")):
         from pymongo import MongoClient
 
         client = MongoClient(url)
-        name = urlparse(url).path.lstrip("/").split("?")[0] or "selfpay"
+        name = urlparse(url).path.lstrip("/").split("?")[0] or "walletgate"
         return MongoStore(client[name])
     parts = urlparse(url)
     if parts.scheme in ("postgres", "postgresql"):
