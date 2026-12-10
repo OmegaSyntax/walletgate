@@ -17,8 +17,10 @@ export class FakeReader {
   funded = new Set<string>();
   fail = false;
   calls: string[] = [];
-  async read(chain: any, coin: any, address: string) {
+  references: (string | null | undefined)[] = [];
+  async read(chain: any, coin: any, address: string, memo?: string | null, since?: number, reference?: string | null) {
     this.calls.push(address);
+    this.references.push(reference);
     if (this.fail) throw new Error("endpoint down");
     if (this.funded.has(address)) return { total: 5n, confirmed: 5n, txids: [] };
     return { ...this.seen, txids: [...this.seen.txids] };

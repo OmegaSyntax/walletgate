@@ -8,6 +8,7 @@ export interface Family {
   label: string;
   coin_type?: number;
   hrp?: string;
+  cashaddr?: string;
   p2pkh?: number;
   p2sh?: number;
   types?: string[];

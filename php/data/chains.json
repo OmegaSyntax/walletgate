@@ -1,21 +1,26 @@
 {
   "version": 1,
-  "checked": "2026-12-09",
+  "checked": "2026-12-10",
   "key_versions": {
     "04b24746": "p2wpkh",
     "045f1cf6": "p2wpkh",
     "049d7cb2": "p2sh-p2wpkh",
     "044a5262": "p2sh-p2wpkh",
-    "01b26ef6": "p2sh-p2wpkh"
+    "01b26ef6": "p2sh-p2wpkh",
+    "02facafd": "p2pkh"
   },
   "families": {
     "btc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_BTC_KEY", "coin_type": 0, "hrp": "bc", "p2pkh": 0, "p2sh": 5, "types": ["p2wpkh", "p2tr", "p2sh-p2wpkh", "p2pkh"], "label": "Bitcoin"},
     "ltc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_LTC_KEY", "coin_type": 2, "hrp": "ltc", "p2pkh": 48, "p2sh": 50, "types": ["p2wpkh", "p2sh-p2wpkh", "p2pkh"], "label": "Litecoin"},
     "evm": {"model": "A", "kind": "evm", "env": "WALLETGATE_EVM_KEY", "coin_type": 60, "label": "EVM (every EVM chain)"},
     "tron": {"model": "A", "kind": "tron", "env": "WALLETGATE_TRON_KEY", "coin_type": 195, "label": "TRON"},
-    "ton": {"model": "B", "kind": "ton", "env": "WALLETGATE_TON_ADDRESS", "memo_kind": "comment", "label": "TON"}
+    "doge": {"model": "A", "kind": "utxo", "env": "WALLETGATE_DOGE_KEY", "coin_type": 3, "p2pkh": 30, "p2sh": 22, "types": ["p2pkh"], "label": "Dogecoin"},
+    "bch": {"model": "A", "kind": "utxo", "env": "WALLETGATE_BCH_KEY", "coin_type": 145, "cashaddr": "bitcoincash", "p2pkh": 0, "p2sh": 5, "types": ["p2pkh"], "label": "Bitcoin Cash"},
+    "zec": {"model": "A", "kind": "utxo", "env": "WALLETGATE_ZEC_KEY", "coin_type": 133, "p2pkh": 7352, "p2sh": 7357, "types": ["p2pkh"], "label": "Zcash (transparent)"},
+    "ton": {"model": "B", "kind": "ton", "env": "WALLETGATE_TON_ADDRESS", "memo_kind": "comment", "label": "TON"},
+    "solana": {"model": "B", "kind": "solana", "env": "WALLETGATE_SOLANA_ADDRESS", "memo_kind": "comment", "label": "Solana"}
   },
-  "default_order": ["tron", "bsc", "polygon", "base", "arbitrum", "optimism", "avalanche", "sonic", "celo", "linea", "zksync", "scroll", "mantle", "unichain", "worldchain", "gnosis", "ltc", "ton", "ethereum", "btc"],
+  "default_order": ["tron", "bsc", "solana", "polygon", "base", "arbitrum", "optimism", "avalanche", "hyperevm", "monad", "arc", "robinhood", "sonic", "celo", "linea", "zksync", "scroll", "mantle", "unichain", "worldchain", "gnosis", "ltc", "doge", "bch", "ton", "ethereum", "btc", "zec"],
   "chains": [
     {"id": "tron", "name": "TRON (TRC20)", "short": "TRC20", "family": "tron", "reader": "tron", "tier": 1,
      "endpoints": ["https://tron-rpc.publicnode.com", "https://api.trongrid.io"], "keyed_endpoint": "https://api.trongrid.io", "api_key": "trongrid",
@@ -65,6 +70,18 @@
     {"id": "gnosis", "name": "Gnosis", "short": "Gnosis", "family": "evm", "reader": "evm", "tier": 1, "chain_id": 100,
      "endpoints": ["https://gnosis-rpc.publicnode.com", "https://rpc.gnosischain.com"],
      "confirmations": 12, "explorer": "https://gnosisscan.io/address/{address}", "eta": "1 min", "uri": "{address}", "gas": "xDAI"},
+    {"id": "hyperevm", "name": "HyperEVM (Hyperliquid)", "short": "HyperEVM", "family": "evm", "reader": "evm", "tier": 1, "chain_id": 999,
+     "endpoints": ["https://hyperliquid-rpc.publicnode.com", "https://rpc.hyperliquid.xyz/evm"],
+     "confirmations": 2, "explorer": "https://hyperevmscan.io/address/{address}", "eta": "30 s", "uri": "{address}", "gas": "HYPE"},
+    {"id": "monad", "name": "Monad", "short": "Monad", "family": "evm", "reader": "evm", "tier": 1, "chain_id": 143,
+     "endpoints": ["https://rpc.monad.xyz", "https://rpc1.monad.xyz"],
+     "confirmations": 3, "explorer": "https://monadscan.com/address/{address}", "eta": "30 s", "uri": "{address}", "gas": "MON"},
+    {"id": "arc", "name": "Arc", "short": "Arc", "family": "evm", "reader": "evm", "tier": 1, "chain_id": 5042,
+     "endpoints": ["https://arc-rpc.publicnode.com", "https://rpc.mainnet.arc.io"],
+     "confirmations": 2, "explorer": "https://explorer.arc.io/address/{address}", "eta": "30 s", "uri": "{address}", "gas": "USDC"},
+    {"id": "robinhood", "name": "Robinhood Chain", "short": "Robinhood", "family": "evm", "reader": "evm", "tier": 1, "chain_id": 4663,
+     "endpoints": ["https://robinhood-rpc.publicnode.com", "https://rpc.mainnet.chain.robinhood.com"],
+     "confirmations": 40, "explorer": "https://robinhoodchain.blockscout.com/address/{address}", "eta": "1 min", "uri": "{address}", "gas": "ETH"},
     {"id": "ltc", "name": "Litecoin", "short": "Litecoin", "family": "ltc", "reader": "esplora", "tier": 1,
      "endpoints": ["https://litecoinspace.org/api"],
      "confirmations": 2, "explorer": "https://litecoinspace.org/address/{address}", "eta": "5 min", "uri": "litecoin:{address}?amount={amount}"},
@@ -77,7 +94,20 @@
      "confirmations": 12, "explorer": "https://etherscan.io/address/{address}", "eta": "3 min", "uri": "{address}", "gas": "ETH"},
     {"id": "btc", "name": "Bitcoin", "short": "Bitcoin", "family": "btc", "reader": "esplora", "tier": 1,
      "endpoints": ["https://mempool.space/api", "https://blockstream.info/api"],
-     "confirmations": 1, "explorer": "https://mempool.space/address/{address}", "eta": "10-30 min", "uri": "bitcoin:{address}?amount={amount}"}
+     "confirmations": 1, "explorer": "https://mempool.space/address/{address}", "eta": "10-30 min", "uri": "bitcoin:{address}?amount={amount}"},
+    {"id": "solana", "name": "Solana", "short": "Solana", "family": "solana", "reader": "solana", "tier": 2,
+     "endpoints": ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"],
+     "confirmations": 0, "explorer": "https://solscan.io/account/{address}", "eta": "30 s",
+     "uri": "solana:{address}?amount={amount}&reference={reference}&memo={memo}", "gas": "SOL"},
+    {"id": "doge", "name": "Dogecoin", "short": "Dogecoin", "family": "doge", "reader": "explorer", "tier": 2,
+     "endpoints": ["bitcore:https://api.bitcore.io/api/DOGE/mainnet", "blockcypher:https://api.blockcypher.com/v1/doge/main", "dogechain:https://dogechain.info/api/v1", "3xpl:https://sandbox-api.3xpl.com/dogecoin"],
+     "confirmations": 1, "explorer": "https://dogechain.info/address/{address}", "eta": "2 min", "uri": "dogecoin:{address}?amount={amount}"},
+    {"id": "bch", "name": "Bitcoin Cash", "short": "BCH", "family": "bch", "reader": "explorer", "tier": 2,
+     "endpoints": ["bitcore:https://api.bitcore.io/api/BCH/mainnet", "haskoin:https://api.haskoin.com/bch", "3xpl:https://sandbox-api.3xpl.com/bitcoin-cash"],
+     "confirmations": 1, "explorer": "https://3xpl.com/bitcoin-cash/address/{address}", "eta": "10-20 min", "uri": "bitcoincash:{address}?amount={amount}"},
+    {"id": "zec", "name": "Zcash (transparent)", "short": "Zcash", "family": "zec", "reader": "explorer", "tier": 2,
+     "endpoints": ["3xpl:https://sandbox-api.3xpl.com/zcash"],
+     "confirmations": 1, "explorer": "https://3xpl.com/zcash/address/{address}", "eta": "3 min", "uri": "zcash:{address}?amount={amount}"}
   ],
   "coins": [
     {"id": "usdttrc", "symbol": "USDT", "chain": "tron", "decimals": 6, "places": 2, "contract": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "stable": true},
@@ -124,6 +154,22 @@
     {"id": "usdterc", "symbol": "USDT", "chain": "ethereum", "decimals": 6, "places": 2, "contract": "0xdAC17F958D2ee523a2206206994597C13D831ec7", "stable": true},
     {"id": "usdcerc", "symbol": "USDC", "chain": "ethereum", "decimals": 6, "places": 2, "contract": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", "stable": true},
     {"id": "eth", "symbol": "ETH", "chain": "ethereum", "decimals": 18, "places": 6, "price": {"coinbase": "ETH", "coingecko": "ethereum", "binance": "ETHUSDT"}},
-    {"id": "btc", "symbol": "BTC", "chain": "btc", "decimals": 8, "places": 8, "price": {"coinbase": "BTC", "coingecko": "bitcoin", "binance": "BTCUSDT"}}
+    {"id": "btc", "symbol": "BTC", "chain": "btc", "decimals": 8, "places": 8, "price": {"coinbase": "BTC", "coingecko": "bitcoin", "binance": "BTCUSDT"}},
+    {"id": "usdchype", "symbol": "USDC", "chain": "hyperevm", "decimals": 6, "places": 2, "contract": "0xb88339CB7199b77E23DB6E890353E22632Ba630f", "stable": true},
+    {"id": "usdthype", "symbol": "USDT", "name": "USDT0", "chain": "hyperevm", "decimals": 6, "places": 2, "contract": "0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb", "stable": true},
+    {"id": "hype", "symbol": "HYPE", "chain": "hyperevm", "decimals": 18, "places": 4, "price": {"coinbase": "HYPE", "coingecko": "hyperliquid", "binance": "HYPEUSDT"}},
+    {"id": "usdcmon", "symbol": "USDC", "chain": "monad", "decimals": 6, "places": 2, "contract": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603", "stable": true},
+    {"id": "usdtmon", "symbol": "USDT", "name": "USDT0", "chain": "monad", "decimals": 6, "places": 2, "contract": "0xe7cd86e13AC4309349F30B3435a9d337750fC82D", "stable": true},
+    {"id": "mon", "symbol": "MON", "chain": "monad", "decimals": 18, "places": 1, "price": {"coinbase": "MON", "coingecko": "monad", "binance": "MONUSDT"}},
+    {"id": "usdcarc", "symbol": "USDC", "chain": "arc", "decimals": 6, "places": 2, "contract": "0x3600000000000000000000000000000000000000", "stable": true},
+    {"id": "ethrh", "symbol": "ETH", "chain": "robinhood", "decimals": 18, "places": 6, "price": {"coinbase": "ETH", "coingecko": "ethereum", "binance": "ETHUSDT"}},
+    {"id": "usdcsol", "symbol": "USDC", "chain": "solana", "decimals": 6, "places": 2, "contract": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "stable": true,
+     "uri": "solana:{address}?amount={amount}&spl-token={contract}&reference={reference}&memo={memo}"},
+    {"id": "usdtsol", "symbol": "USDT", "chain": "solana", "decimals": 6, "places": 2, "contract": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", "stable": true,
+     "uri": "solana:{address}?amount={amount}&spl-token={contract}&reference={reference}&memo={memo}"},
+    {"id": "sol", "symbol": "SOL", "chain": "solana", "decimals": 9, "places": 5, "price": {"coinbase": "SOL", "coingecko": "solana", "binance": "SOLUSDT"}},
+    {"id": "doge", "symbol": "DOGE", "chain": "doge", "decimals": 8, "places": 2, "price": {"coinbase": "DOGE", "coingecko": "dogecoin", "binance": "DOGEUSDT"}},
+    {"id": "bch", "symbol": "BCH", "chain": "bch", "decimals": 8, "places": 6, "price": {"coinbase": "BCH", "coingecko": "bitcoin-cash", "binance": "BCHUSDT"}},
+    {"id": "zec", "symbol": "ZEC", "chain": "zec", "decimals": 8, "places": 5, "price": {"coinbase": "ZEC", "coingecko": "zcash", "binance": "ZECUSDT"}}
   ]
 }

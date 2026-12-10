@@ -11,8 +11,12 @@ pip install walletgate-tools
   prints a ready `.env` block. Nothing secret goes to the server.
 - `walletgate-tools sweep <chain>` moves money from paid order addresses into your main address (index 0) on EVM
   chains and TRON. It is a dry run unless you add `--go`.
-- `walletgate-tools keys btc|ltc|evm|tron INDEX ...` prints the private keys of single order addresses, in Electrum
-  import format for Bitcoin and Litecoin.
+- `walletgate-tools keys btc|ltc|doge|bch|zec|evm|tron INDEX ...` prints the private keys of single order addresses,
+  in Electrum import format for Bitcoin and Litecoin and WIF for Dogecoin, Bitcoin Cash and Zcash.
+
+Every command asks for your recovery phrase. To skip typing it, save it in a text file and add `--seed-file words.txt`
+(or set `WALLETGATE_SEED_FILE`). One line, one word per line, numbered or comma-separated all work; a line
+`passphrase: …` sets the passphrase. Delete the file when you're done: anyone who reads it owns your wallet.
 
 Run `walletgate-tools <command> --help` for every option. The full guide is
 [docs/SETUP.md](https://github.com/OmegaSyntax/walletgate/blob/main/docs/SETUP.md).

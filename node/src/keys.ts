@@ -36,9 +36,12 @@ export function utxoAddress(family: string, kind: string, pub: Uint8Array): stri
   if (kind === "p2wpkh") return c.segwitAddress(spec.hrp!, 0, c.hash160(pub));
   if (kind === "p2tr") return c.segwitAddress(spec.hrp!, 1, taprootOutputKey(pub));
   if (kind === "p2sh-p2wpkh") {
-    return c.b58encodeCheck(Buffer.concat([Buffer.from([spec.p2sh!]), c.hash160(Buffer.concat([Buffer.from([0, 0x14]), c.hash160(pub)]))]));
+    return c.b58encodeCheck(Buffer.concat([c.versionBytes(spec.p2sh!), c.hash160(Buffer.concat([Buffer.from([0, 0x14]), c.hash160(pub)]))]));
   }
-  if (kind === "p2pkh") return c.b58encodeCheck(Buffer.concat([Buffer.from([spec.p2pkh!]), c.hash160(pub)]));
+  if (kind === "p2pkh") {
+    if (spec.cashaddr) return c.cashaddr(spec.cashaddr, 0, c.hash160(pub));
+    return c.b58encodeCheck(Buffer.concat([c.versionBytes(spec.p2pkh!), c.hash160(pub)]));
+  }
   throw new Error(`unknown address type ${kind}`);
 }
 
@@ -102,7 +105,7 @@ export class AccountKey implements Account {
         throw new Error(`unknown address type ${JSON.stringify(kind)} for ${family}, use one of: ${spec.types!.join(", ")}`);
       }
       this.kind = kind;
-      this.label = `${spec.label} (${TYPE_NAMES[kind]})`;
+      this.label = spec.types!.length === 1 ? spec.label : `${spec.label} (${TYPE_NAMES[kind]})`;
     } else {
       if (kind) throw new Error("only BTC and LTC keys take an address type prefix");
       this.kind = spec.kind;
@@ -207,5 +210,53 @@ export function ensureSelftest(): void {
   if (!passed) {
     selftest();
     passed = true;
+  }
+}
+
+export const SOLANA_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+export const SOLANA_ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+
+export function solanaTokenAccount(owner: string, mint: string): string {
+  const seeds = Buffer.concat([c.b58decode(owner), c.b58decode(SOLANA_TOKEN_PROGRAM), c.b58decode(mint)]);
+  const tail = Buffer.concat([c.b58decode(SOLANA_ATA_PROGRAM), Buffer.from("ProgramDerivedAddress")]);
+  for (let bump = 255; bump >= 0; bump--) {
+    const digest = c.sha256(Buffer.concat([seeds, Buffer.from([bump]), tail]));
+    if (!c.ed25519OnCurve(digest)) return c.b58encode(digest);
+  }
+  throw new Error("no token account address for this owner and mint");
+}
+
+export class SolanaAddress implements Account {
+  readonly model = "B" as const;
+  readonly family = "solana";
+  readonly kind = "solana";
+  readonly label = "Solana";
+  readonly text: string;
+  readonly id: string;
+
+  constructor(text: string) {
+    text = String(text ?? "").trim();
+    if (text.split(/\s+/).length >= 12) {
+      throw new Error("this looks like a recovery phrase. Never put it on the server, use your wallet's address");
+    }
+    let raw: Buffer;
+    try {
+      raw = c.b58decode(text);
+    } catch {
+      throw new Error("not a Solana address");
+    }
+    if (raw.length === 64) {
+      throw new Error("this is a PRIVATE key. Never put it on the server, use the address from your wallet's Receive screen");
+    }
+    if (raw.length !== 32) throw new Error("not a Solana address (it must be 32 bytes)");
+    if (!c.ed25519OnCurve(raw)) {
+      throw new Error("this is not a wallet address (maybe a token account). Use the address from your wallet's Receive screen");
+    }
+    this.text = c.b58encode(raw);
+    this.id = c.sha256(raw).toString("hex").slice(0, 12);
+  }
+
+  address(): string {
+    return this.text;
   }
 }

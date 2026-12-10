@@ -52,8 +52,10 @@ final class Keys
         return match ($kind) {
             'p2wpkh' => C::segwitAddress($spec['hrp'], 0, C::hash160($pub)),
             'p2tr' => C::segwitAddress($spec['hrp'], 1, self::taprootOutputKey($pub)),
-            'p2sh-p2wpkh' => C::b58encodeCheck(chr($spec['p2sh']) . C::hash160("\x00\x14" . C::hash160($pub))),
-            'p2pkh' => C::b58encodeCheck(chr($spec['p2pkh']) . C::hash160($pub)),
+            'p2sh-p2wpkh' => C::b58encodeCheck(C::versionBytes($spec['p2sh']) . C::hash160("\x00\x14" . C::hash160($pub))),
+            'p2pkh' => isset($spec['cashaddr'])
+                ? C::cashaddr($spec['cashaddr'], 0, C::hash160($pub))
+                : C::b58encodeCheck(C::versionBytes($spec['p2pkh']) . C::hash160($pub)),
             default => throw new \InvalidArgumentException("unknown address type $kind"),
         };
     }
@@ -233,7 +235,7 @@ final class AccountKey implements Account
                 throw new \InvalidArgumentException('unknown address type ' . json_encode($kind) . " for $family, use one of: " . implode(', ', $spec['types']));
             }
             $this->kind = $kind;
-            $this->label = $spec['label'] . ' (' . Keys::TYPE_NAMES[$kind] . ')';
+            $this->label = count($spec['types']) === 1 ? $spec['label'] : $spec['label'] . ' (' . Keys::TYPE_NAMES[$kind] . ')';
         } else {
             if ($kind !== '') {
                 throw new \InvalidArgumentException('only BTC and LTC keys take an address type prefix');
@@ -287,5 +289,63 @@ final class TonAddress implements Account
     public function address(int $index = 0): string
     {
         return $this->friendly;
+    }
+}
+
+final class Solana
+{
+    public const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+    public const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
+
+    public static function tokenAccount(string $owner, string $mint): string
+    {
+        $seeds = C::b58decode($owner) . C::b58decode(self::TOKEN_PROGRAM) . C::b58decode($mint);
+        $tail = C::b58decode(self::ATA_PROGRAM) . 'ProgramDerivedAddress';
+        for ($bump = 255; $bump >= 0; $bump--) {
+            $digest = C::sha256($seeds . chr($bump) . $tail);
+            if (!C::ed25519OnCurve($digest)) {
+                return C::b58encode($digest);
+            }
+        }
+        throw new \InvalidArgumentException('no token account address for this owner and mint');
+    }
+}
+
+final class SolanaAddress implements Account
+{
+    public string $model = 'B';
+    public string $family = 'solana';
+    public string $kind = 'solana';
+    public string $label = 'Solana';
+    public string $text;
+    public string $id;
+
+    public function __construct(string $text)
+    {
+        $text = trim($text);
+        if (count(preg_split('/\s+/', $text)) >= 12) {
+            throw new \InvalidArgumentException("this looks like a recovery phrase. Never put it on the server, use your wallet's address");
+        }
+        try {
+            $raw = C::b58decode($text);
+        } catch (\InvalidArgumentException) {
+            throw new \InvalidArgumentException('not a Solana address');
+        }
+        if (strlen($raw) === 64) {
+            throw new \InvalidArgumentException("this is a PRIVATE key. Never put it on the server, use the address from your wallet's Receive screen");
+        }
+        if (strlen($raw) !== 32) {
+            throw new \InvalidArgumentException('not a Solana address (it must be 32 bytes)');
+        }
+        if (!C::ed25519OnCurve($raw)) {
+            throw new \InvalidArgumentException("this is not a wallet address (maybe a token account). Use the address from your wallet's Receive screen");
+        }
+        $this->text = C::b58encode($raw);
+        $this->id = substr(hash('sha256', $raw), 0, 12);
+    }
+
+    public function address(int $index = 0): string
+    {
+        return $this->text;
     }
 }

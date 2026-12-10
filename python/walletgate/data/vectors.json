@@ -165,6 +165,45 @@
     "100": "TVjTLqXUzMUsHhjAPaWP3TpA7vvz2MuvU1",
     "2147483647": "TVapZk5c7S7ARtSBi9jD13rhkbZke4F4sa"
    }
+  },
+  {
+   "family": "doge",
+   "kind": "p2pkh",
+   "key": "dgub8rUhDtD3YFGZTUphBfpBbzvFxSMKQXYLzg87Me2ta78r2SdVLmypBUkkxrrn9RTnchsyiJSkHZyLWxD13ibBiXtuFWktBoDaGaZjQUBLNLs",
+   "account_id": "76153187c4d1",
+   "addresses": {
+    "0": "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC",
+    "1": "DAcDAtJRztxBHyA6D6h8du1HguyTR43Mas",
+    "7": "DFYfZKExgT3DB1FhgkxsPooTUsbWTsP7Rw",
+    "100": "DUFPRgSLpKJ7Xh6X9M7TP1evQSR4BnFGfA",
+    "2147483647": "D6sYKCLDQgM6YMwPXcxDjh7Mq1ugCjo4GM"
+   }
+  },
+  {
+   "family": "bch",
+   "kind": "p2pkh",
+   "key": "xpub6ByHsPNSQXTWZ7PLESMY2FufyYWtLXagSUpMQq7Un96SiThZH2iJB1X7pwviH1WtKVeDP6K8d6xxFzzoaFzF3s8BKCZx8oEDdDkNnp4owAZ",
+   "account_id": "9efbfad4cdd9",
+   "addresses": {
+    "0": "qqyx49mu0kkn9ftfj6hje6g2wfer34yfnq5tahq3q6",
+    "1": "qp8sfdhgjlq68hlzka9lcsxtcnvuvnd0xqxugfzzc5",
+    "7": "qqh67lr5sr9f9u7wm5e4ky6a8ajhfme3wup9zpz97n",
+    "100": "qq3gvwzw2eur20hkpw5e74950ljypvdqzq2pr7mqmd",
+    "2147483647": "qr2na0exzf4pt78rrt37w9wg3w286q0d8um0wcuwyn"
+   }
+  },
+  {
+   "family": "zec",
+   "kind": "p2pkh",
+   "key": "xpub6CLX6bXDznyoBCRaHYmzfApq4dLc34UydL1gRHQTG55pNwbKSC2GvXjTQ4VS3n6P24fRd14uKz7P92xJQ3MWdRzUxGkqiftZf3riboiJLJs",
+   "account_id": "21cb36ecf4d3",
+   "addresses": {
+    "0": "t1XVXWCvpMgBvUaed4XDqWtgQgJSu1Ghz7F",
+    "1": "t1aQ2b1XszNVo15BguYLbQGqETBL9QZA8Jq",
+    "7": "t1MxeBazeNdLCyy6FCP5WJGmgnuasX8DMMT",
+    "100": "t1ajBqkDHAL2xyBTFZPYhLEYsJePbZ5yKn2",
+    "2147483647": "t1TFW6zs1Vau3xaCsMjVPb8JSAUofPr5vdV"
+   }
   }
  ],
  "bad_keys": [
@@ -202,6 +241,11 @@
    "family": "evm",
    "key": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
    "error": "phrase"
+  },
+  {
+   "family": "doge",
+   "key": "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs",
+   "error": "type"
   }
  ],
  "same_account_id": [
@@ -264,6 +308,36 @@
     "error": "length"
    }
   ]
+ },
+ "solana": {
+  "good": [
+   "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk",
+   "11111111111111111111111111111111",
+   "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
+  ],
+  "bad": [
+   {
+    "input": "5N3f1tj9v1vc5TUZ8S7mCAnVmjVKrfnzXWhxLaxyZAgt",
+    "error": "offcurve"
+   },
+   {
+    "input": "2Ana1pUpv2ZbMVkwF5FXapYeBEjdxDatLn7nvJkhgTSXbs59SyZSx866bXirPgj8QQVB57uxHJBG1YFvkRbFj4T",
+    "error": "private"
+   },
+   {
+    "input": "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DK",
+    "error": "length"
+   },
+   {
+    "input": "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpq0",
+    "error": "character"
+   },
+   {
+    "input": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "error": "phrase"
+   }
+  ],
+  "usdc_token_account": "5N3f1tj9v1vc5TUZ8S7mCAnVmjVKrfnzXWhxLaxyZAgt"
  },
  "amounts": [
   {

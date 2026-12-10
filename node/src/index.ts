@@ -8,5 +8,5 @@ export { MemoryStore, SqlStore, MongoStore, openStore, sqliteStore, postgresStor
 export type { Store, Order, SqlDriver } from "./store";
 export { CHAINS, COINS, DEFAULT_ORDER } from "./chains";
 export type { Chain, Coin } from "./chains";
-export { AccountKey, TonAddress, selftest } from "./keys";
+export { AccountKey, SolanaAddress, TonAddress, selftest } from "./keys";
 export { WalletgateError, ConfigError, OrderError, LimitError, ChainError, PriceError } from "./errors";

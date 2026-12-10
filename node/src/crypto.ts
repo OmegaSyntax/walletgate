@@ -270,6 +270,47 @@ export function bech32Encode(hrp: string, words: number[], bech32m = false): str
 export const segwitAddress = (hrp: string, version: number, program: Uint8Array) =>
   bech32Encode(hrp, [version, ...toWords(program)], version > 0);
 
+function cashaddrPolymod(values: number[]): bigint {
+  const gen = [0x98f2bc8e61n, 0x79b76d99e2n, 0xf33e5fb3c4n, 0xae2eabe2a8n, 0x1e4f43e470n];
+  let chk = 1n;
+  for (const v of values) {
+    const top = chk >> 35n;
+    chk = ((chk & 0x07ffffffffn) << 5n) ^ BigInt(v);
+    for (let i = 0; i < 5; i++) if ((top >> BigInt(i)) & 1n) chk ^= gen[i];
+  }
+  return chk ^ 1n;
+}
+
+export function cashaddr(prefix: string, version: number, payload: Uint8Array): string {
+  const words = toWords(Buffer.concat([Buffer.from([version]), payload]));
+  const mod_ = cashaddrPolymod([...prefix].map((ch) => ch.charCodeAt(0) & 31).concat([0], words, [0, 0, 0, 0, 0, 0, 0, 0]));
+  const checksum = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => Number((mod_ >> BigInt(5 * (7 - i))) & 31n));
+  return words.concat(checksum).map((d) => BECH32[d]).join("");
+}
+
+export function versionBytes(value: number): Buffer {
+  const out: number[] = [];
+  do {
+    out.unshift(value & 0xff);
+    value = Math.floor(value / 256);
+  } while (value > 0);
+  return Buffer.from(out);
+}
+
+const ED_P = 2n ** 255n - 19n;
+const ED_D = ((-121665n * modPow(121666n, ED_P - 2n, ED_P)) % ED_P + ED_P) % ED_P;
+
+export function ed25519OnCurve(raw: Uint8Array): boolean {
+  if (raw.length !== 32) return false;
+  let y = bytesToBig(Buffer.from(raw).reverse());
+  const sign = y >> 255n;
+  y &= (1n << 255n) - 1n;
+  if (y >= ED_P) return false;
+  const x2 = (((y * y - 1n) % ED_P + ED_P) % ED_P) * modPow((ED_D * y * y + 1n) % ED_P, ED_P - 2n, ED_P) % ED_P;
+  if (x2 === 0n) return sign === 0n;
+  return modPow(x2, (ED_P - 1n) / 2n, ED_P) === 1n;
+}
+
 export function taggedHash(tag: string, data: Uint8Array): Buffer {
   const t = sha256(Buffer.from(tag));
   return sha256(Buffer.concat([t, t, data]));

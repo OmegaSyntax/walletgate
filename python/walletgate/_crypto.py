@@ -273,6 +273,45 @@ def segwit_address(hrp, version, program):
     return bech32_encode(hrp, [version] + to_words(program), bech32m=version > 0)
 
 
+def _cashaddr_polymod(values):
+    gen = (0x98F2BC8E61, 0x79B76D99E2, 0xF33E5FB3C4, 0xAE2EABE2A8, 0x1E4F43E470)
+    chk = 1
+    for v in values:
+        top = chk >> 35
+        chk = (chk & 0x07FFFFFFFF) << 5 ^ v
+        for i in range(5):
+            if (top >> i) & 1:
+                chk ^= gen[i]
+    return chk ^ 1
+
+
+def cashaddr(prefix, version, payload):
+    words = to_words(bytes([version]) + payload)
+    mod = _cashaddr_polymod([ord(ch) & 31 for ch in prefix] + [0] + words + [0] * 8)
+    return "".join(BECH32[d] for d in words + [(mod >> 5 * (7 - i)) & 31 for i in range(8)])
+
+
+def version_bytes(value):
+    return value.to_bytes(max(1, (value.bit_length() + 7) // 8), "big")
+
+
+ED_P = 2**255 - 19
+ED_D = -121665 * pow(121666, ED_P - 2, ED_P) % ED_P
+
+
+def ed25519_on_curve(raw):
+    if len(raw) != 32:
+        return False
+    y = int.from_bytes(raw, "little")
+    sign, y = y >> 255, y & ((1 << 255) - 1)
+    if y >= ED_P:
+        return False
+    x2 = (y * y - 1) * pow(ED_D * y * y + 1, ED_P - 2, ED_P) % ED_P
+    if x2 == 0:
+        return not sign
+    return pow(x2, (ED_P - 1) // 2, ED_P) == 1
+
+
 def tagged_hash(tag, data):
     tag_hash = sha256(tag.encode())
     return sha256(tag_hash + tag_hash + data)

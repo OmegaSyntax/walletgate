@@ -57,3 +57,19 @@ The SQLite file is lost between invocations. Use PostgreSQL or MongoDB in `WALLE
 **"address self-test failed, refusing to run".**
 The maths on this machine gives a wrong address for a known test key. Don't take payments; open an issue with your
 OS, language version and (PHP) whether gmp or bcmath is used.
+
+**Solana: "every solana endpoint failed" or HTTP 429.**
+The free public Solana servers allow few requests per minute, and publicnode only keeps recent history. Get a free
+RPC key (Helius, QuickNode, Alchemy…) and set `WALLETGATE_SOLANA_API=https://…` to that URL.
+
+**Zcash checks fail.**
+Zcash has one free data source, 3xpl's sandbox API. While it is down or limits you, Zcash orders can't be checked and
+new Zcash orders are refused; the rest keeps working. If you have another 3xpl-compatible endpoint, set
+`WALLETGATE_ZEC_API=3xpl:https://…` (Dogecoin and Bitcoin Cash take the same `<kind>:<url>` form, with kind `bitcore`,
+`blockcypher`, `dogechain`, `haskoin` or `3xpl`).
+
+**A Solana customer sent from an exchange and the order wasn't matched.**
+Exchanges don't add the hidden reference. The payment only matches if the customer put the order's memo in the
+exchange's memo field. Otherwise the money is in your wallet but no order is linked to it: check the explorer and
+deliver (or refund) by hand. The checkout warns customers about this.
+

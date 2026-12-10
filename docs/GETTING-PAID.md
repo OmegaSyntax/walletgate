@@ -10,8 +10,8 @@ walletgate has to know which customer paid. It does that in one of two ways:
 
 | | how it works | chains | what your wallet app shows |
 |---|---|---|---|
-| **Main address + comment** | every customer pays your one address and adds a short comment (memo) that names the order | TON (TON and USDT on TON) | the payment, right away. Nothing to do. |
-| **One address per order** | every order gets a fresh address made from your wallet's public key: #1, #2, #3, … (#0 is your main address) | TRON, BNB Chain, Polygon, Base, Arbitrum, Optimism, Ethereum and the other EVM chains, Bitcoin, Litecoin | nothing, until you look at that address or move the money to #0 |
+| **Main address + comment** | every customer pays your one address; the order is matched by a short comment (memo) or, on Solana, by a hidden reference key the wallet adds when the customer scans the QR | TON, Solana (USDC, USDT, SOL) | the payment, right away. Nothing to do. |
+| **One address per order** | every order gets a fresh address made from your wallet's public key: #1, #2, #3, … (#0 is your main address) | TRON, BNB Chain, Polygon, Base, Arbitrum, Optimism, Ethereum, HyperEVM, Monad, Arc, Robinhood Chain and the other EVM chains, Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, Zcash | nothing, until you look at that address or move the money to #0 |
 
 ```
 your recovery phrase
@@ -22,7 +22,8 @@ your recovery phrase
 ```
 
 **Why not one address with a comment everywhere?** USDT and USDC transfers on TRON, BNB Chain and the other EVM chains
-have no comment field that wallets and exchanges let a customer fill in. A fresh address per order is the only way to
+have no comment field that wallets and exchanges let a customer fill in (TON and Solana do, which is why they pay your
+main address). A fresh address per order is the only way to
 know for sure who paid.
 
 **Who can spend from order addresses?** Only you, with your recovery phrase. Your server only has the public key: it
@@ -40,12 +41,13 @@ can make addresses but can never move money.
 - **MetaMask (all EVM chains):** walletgate makes the same addresses as MetaMask. In the wallet that holds the same
   recovery phrase, use **Add account**: Account 1 is #0, Account 2 is #1, Account 3 is #2, and so on. Switch
   MetaMask to the right network (BNB Chain, Polygon, …) to see the balance.
-- **Bitcoin and Litecoin:** restore the same recovery phrase in Sparrow or Electrum (Bitcoin) or Electrum-LTC
-  (Litecoin), choosing BIP39 and the same address type as in setup. Raise the **gap limit** to a few hundred
+- **Bitcoin, Litecoin and Bitcoin Cash:** restore the same recovery phrase in Sparrow or Electrum (Bitcoin),
+  Electrum-LTC (Litecoin) or Electron Cash (Bitcoin Cash), choosing BIP39 and the same address type as in setup. Raise the **gap limit** to a few hundred
   (Electrum: Console, `wallet.change_gap_limit(500)`; Sparrow: Settings > Gap limit), because unpaid orders leave
   unused addresses. All payments then show as one balance and you can spend them directly. No sweeping needed.
 - **Any wallet, any chain:** import a single order address with its private key. On your own computer run
-  `walletgate-tools keys evm 2` (or `tron`, `btc`, `ltc`, and the address number). Then import that key in your
+  `walletgate-tools keys evm 2` (or `tron`, `btc`, `ltc`, `doge`, `bch`, `zec`, and the address number). Dogecoin
+  and Zcash keys are printed in the usual WIF format that wallets import. Then import that key in your
   wallet app (MetaMask: Add account > Import account; Trust Wallet, TronLink and most others: Add wallet > Import >
   Private key).
 
@@ -68,6 +70,9 @@ your main address (#0).
    | Polygon | POL | 1 POL | a fraction of a cent |
    | Base, Arbitrum, Optimism and the other L2s | ETH on that chain | 0.0005 ETH | a cent or less |
    | Ethereum | ETH | a few dollars of ETH | tens of cents to dollars |
+   | HyperEVM, Monad | HYPE, MON | a few cents' worth | a fraction of a cent |
+   | Robinhood Chain | ETH | 0.0005 ETH | a cent or less |
+   | Arc | nothing: fees are paid in USDC from the order address itself | | a fraction of a cent |
    | TRON | TRX | 30 TRX | **about 7–14 TRX per USDT transfer** |
 
 2. See what it would move (nothing is sent yet):
@@ -129,6 +134,6 @@ Nothing is lost on the chain. Sweep with `--indexes 1 2 3 …` up to the number 
 are skipped.
 
 **Can every payment land on my main address?**
-Today only on TON (main address + comment). On Bitcoin and Litecoin it feels the same once the gap limit is raised,
-because Electrum and Sparrow show all your addresses as one balance. On TRON and the EVM chains, sweep the money
+Today on TON and Solana (main address + comment or reference). On Bitcoin, Litecoin and Bitcoin Cash it feels the same
+once the gap limit is raised, because Electrum, Sparrow and Electron Cash show all your addresses as one balance. On TRON and the EVM chains, sweep the money
 (3A), or pay the fee in USDT from a wallet that supports it (3B).

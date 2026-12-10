@@ -1,6 +1,8 @@
 import argparse
 import getpass
 import json
+import os
+import re
 import sys
 import time
 from decimal import Decimal
@@ -30,13 +32,18 @@ USAGE = """Owner tool for walletgate. Run it on YOUR OWN computer, never on the 
   walletgate-tools sweep <chain> [--to ADDRESS] [--go] [--store URL | --from export.json | --indexes N ...]
       Moves money from paid order addresses into your main address (index 0). Dry run unless --go.
 
-  walletgate-tools keys btc|ltc|evm|tron INDEX [INDEX ...] [--type p2wpkh]
-      Prints the private keys of single order addresses (Electrum import format for BTC/LTC).
+  walletgate-tools keys btc|ltc|doge|bch|zec|evm|tron INDEX [INDEX ...] [--type p2wpkh]
+      Prints the private keys of single order addresses (Electrum import format for BTC/LTC, WIF for DOGE/BCH/ZEC).
+
+Every command asks for your recovery phrase. To skip typing it, save it in a text file and add
+--seed-file words.txt (or set WALLETGATE_SEED_FILE). A line "passphrase: ..." in that file sets the passphrase.
+Delete the file when you're done: anyone who reads it owns your wallet.
 """
 
 BIP = {"p2pkh": (Bip44, Bip44Coins), "p2sh-p2wpkh": (Bip49, Bip49Coins), "p2wpkh": (Bip84, Bip84Coins), "p2tr": (Bip86, Bip86Coins)}
 ELECTRUM_PREFIX = {"p2pkh": "p2pkh:", "p2sh-p2wpkh": "p2wpkh-p2sh:", "p2wpkh": "p2wpkh:", "p2tr": ""}
 COIN_TYPES = {"btc": (0,), "ltc": (2, 0)}
+BIP44_COINS = {"doge": Bip44Coins.DOGECOIN, "bch": Bip44Coins.BITCOIN_CASH, "zec": Bip44Coins.ZCASH}
 SEARCH_INDEXES = 30
 ACTIVE = ("waiting", "confirming")
 TON_OPTIONS = [
@@ -49,7 +56,31 @@ OP_ORACLE = "0x420000000000000000000000000000000000000F"
 SCROLL_ORACLE = "0x5300000000000000000000000000000000000002"
 
 
-def ask_seed():
+def read_seed_file(path):
+    try:
+        text = Path(path).read_text("utf-8-sig")
+    except OSError as e:
+        sys.exit(f"Can't read the recovery phrase file {path}: {e}")
+    passphrase = ""
+    lines = []
+    for line in text.splitlines():
+        found = re.match(r"\s*passphrase\s*[:=]\s?(.*)$", line, re.I)
+        if found:
+            passphrase = found.group(1).rstrip("\r\n")
+        else:
+            lines.append(line)
+    tokens = [t for t in re.split(r"[\s,;]+", " ".join(lines).lower()) if t and not re.fullmatch(r"\d+[.)]?", t)]
+    return " ".join(tokens), passphrase
+
+
+def ask_seed(path=None):
+    path = path or os.environ.get("WALLETGATE_SEED_FILE")
+    if path:
+        words, passphrase = read_seed_file(path)
+        if not Bip39MnemonicValidator().IsValid(words):
+            sys.exit(f"{path} doesn't hold a valid 12/24-word recovery phrase. Check the words and their order.")
+        print(f"Using the recovery phrase from {path}. Delete that file when you're done.")
+        return Bip39SeedGenerator(words).Generate(passphrase)
     words = " ".join(getpass.getpass("Recovery phrase (typing is hidden): ").lower().split())
     if not Bip39MnemonicValidator().IsValid(words):
         sys.exit("That is not a valid BIP39 recovery phrase. Check the words and their order.")
@@ -69,12 +100,14 @@ class Wallet:
             ctx = Bip44.FromSeed(seed, Bip44Coins.ETHEREUM)
         elif family == "tron":
             ctx = Bip44.FromSeed(seed, Bip44Coins.TRON)
+        elif family in BIP44_COINS:
+            ctx = Bip44.FromSeed(seed, BIP44_COINS[family])
         else:
             cls, coins = BIP[kind]
             ctx = cls.FromSeed(seed, coins.BITCOIN if family == "btc" else coins.LITECOIN)
         self.account = ctx.Purpose().Coin().Account(0)
         xpub = self.account.PublicKey().ToExtended()
-        self.setting = f"{kind}:{xpub}" if kind else xpub
+        self.setting = f"{kind}:{xpub}" if kind and len(kinds(family)) > 1 else xpub
         self.key = hd.AccountKey(self.setting, family)
         self.id = self.key.id
 
@@ -82,7 +115,7 @@ class Wallet:
         return self.account.Change(Bip44Changes.CHAIN_EXT).AddressIndex(index)
 
     def address(self, index):
-        return self.node(index).PublicKey().ToAddress()
+        return self.node(index).PublicKey().ToAddress().removeprefix("bitcoincash:")
 
     def key_hex(self, index):
         return self.node(index).PrivateKey().Raw().ToHex()
@@ -188,10 +221,27 @@ def setup_ton(seed):
         return pasted.friendly
 
 
+def setup_solana(seed):
+    derived = Bip44.FromSeed(seed, Bip44Coins.SOLANA).Purpose().Coin().Account(0).Change(Bip44Changes.CHAIN_EXT).PublicKey().ToAddress()
+    print("\nSolana: Phantom, Solflare and Trust Wallet show this address for these words:")
+    print(f"  1) {derived}")
+    print("  0) don't take Solana")
+    while True:
+        answer = ask("Type the number, or paste your Solana wallet address: ", 1)
+        if answer == 0:
+            return None
+        if isinstance(answer, int):
+            return derived
+        try:
+            return hd.SolanaAddress(answer).address()
+        except ValueError as e:
+            print(f"That address doesn't look right: {e}. Copy it again from your wallet app.")
+
+
 def cmd_setup(args):
-    seed = ask_seed()
+    seed = ask_seed(args.seed_file)
     wallets = [w for w in (setup_utxo(seed, "btc", "Bitcoin"), setup_utxo(seed, "ltc", "Litecoin")) if w]
-    wallets += [Wallet(seed, "evm"), Wallet(seed, "tron")]
+    wallets += [Wallet(seed, family) for family in ("doge", "bch", "zec", "evm", "tron")]
     evm_chains = ", ".join(ch.name for ch in CHAINS.values() if ch.family == "evm")
     print(f"\nEVM chains need nothing to choose: {evm_chains}")
     print("all share one key and the same address (WALLETGATE_EVM_KEY below). TRON has one standard address too.")
@@ -199,6 +249,7 @@ def cmd_setup(args):
         if hd.AccountKey(wallet.setting, wallet.family).address(0) != wallet.address(0):
             sys.exit(f"Self-check failed for {wallet.family}. Don't use these keys and report the problem.")
     ton_address = setup_ton(seed)
+    solana_address = setup_solana(seed)
 
     print("\nPut these in the server's environment (or the WordPress settings page). They are PUBLIC keys:")
     print("they can make addresses but can't spend, so the server never holds your money.\n")
@@ -206,12 +257,16 @@ def cmd_setup(args):
         print(f"{FAMILIES[wallet.family]['env']}={wallet.setting}")
     if ton_address:
         print(f"WALLETGATE_TON_ADDRESS={ton_address}")
+    if solana_address:
+        print(f"WALLETGATE_SOLANA_ADDRESS={solana_address}")
     print("\nAfter deploying, run the self-check (gateway.self_check() or the admin page). It must show exactly")
     print("these addresses, which are also the FIRST address of each coin in your wallet app. Keep this table:\n")
     for wallet in wallets:
         print(f"  {hd.AccountKey(wallet.setting, wallet.family).label:28} {wallet.address(0)}")
     if ton_address:
         print(f"  {'TON':28} {ton_address}")
+    if solana_address:
+        print(f"  {'Solana':28} {solana_address}")
     print("\nThat first address is your main address: sweeps collect into it, and it pays the gas for sweeps.")
     print("Orders use index 1, 2, 3, ...")
     if ton_address:
@@ -223,11 +278,16 @@ def cmd_keys(args):
     utxo = args.family in ("btc", "ltc")
     if utxo and args.type not in kinds(args.family):
         sys.exit(f"--type must be one of: {', '.join(kinds(args.family))}")
-    wallet = Wallet(ask_seed(), args.family, args.type if utxo else None)
+    wallet = Wallet(ask_seed(args.seed_file), args.family, args.type if utxo else None)
     print("\nAnyone who sees these keys can take the money on them. Don't share or store them.\n")
     for index in args.indexes:
         node = wallet.node(index)
-        key = ELECTRUM_PREFIX[args.type] + node.PrivateKey().ToWif() if utxo else wallet.key_hex(index)
+        if utxo:
+            key = ELECTRUM_PREFIX[args.type] + node.PrivateKey().ToWif()
+        elif args.family in BIP44_COINS:
+            key = node.PrivateKey().ToWif()
+        else:
+            key = wallet.key_hex(index)
         print(f"#{index}  {wallet.address(index)}  {key}")
 
 
@@ -332,7 +392,7 @@ def sweep_evm(chain, wallet, targets, to, go):
         sys.exit(f"{to} is not a valid address")
     to = to_checksum_address(to)
     gas_price = int(rpc.rpc("eth_gasPrice"), 16) * 12 // 10
-    tokens = [coin for coin in COINS.values() if coin.chain == chain.id and coin.contract]
+    tokens = [coin for coin in COINS.values() if coin.chain == chain.id and coin.contract and coin.symbol != chain.gas]
     l1 = rpc.l1_fee()
     for index, address in targets:
         address = matching(wallet, index, address)
@@ -420,7 +480,7 @@ def cmd_sweep(args):
         import dataclasses
 
         chain = dataclasses.replace(chain, endpoints=tuple(args.api.split()))
-    wallet = Wallet(ask_seed(), chain.family)
+    wallet = Wallet(ask_seed(args.seed_file), chain.family)
     targets = load_targets(args, chain.id, wallet)
     if not args.go:
         print("\nDry run, nothing is sent. Add --go to move the funds.\n")
@@ -434,9 +494,9 @@ def cmd_sweep(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="walletgate-tools", description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("setup", help="print the public keys and addresses for the server")
+    setup = sub.add_parser("setup", help="print the public keys and addresses for the server")
     keys = sub.add_parser("keys", help="print the private key of order addresses")
-    keys.add_argument("family", choices=["btc", "ltc", "evm", "tron"])
+    keys.add_argument("family", choices=["btc", "ltc", "doge", "bch", "zec", "evm", "tron"])
     keys.add_argument("indexes", nargs="+", type=int)
     keys.add_argument("--type", default="p2wpkh", help="BTC/LTC address type chosen in setup: p2wpkh, p2tr, p2sh-p2wpkh, p2pkh")
     sweep = sub.add_parser("sweep", help="collect paid orders into your main address")
@@ -449,6 +509,8 @@ def main(argv=None):
     sweep.add_argument("--tron-fee", type=Decimal, default=Decimal(30), help="TRX budget per USDT transfer (default 30, unused TRX comes back)")
     sweep.add_argument("--trongrid-key", help="TronGrid API key if you use api.trongrid.io")
     sweep.add_argument("--go", action="store_true", help="really send; without it this is a dry run")
+    for command in (setup, keys, sweep):
+        command.add_argument("--seed-file", help="read the recovery phrase from this text file instead of typing it (default: WALLETGATE_SEED_FILE)")
     args = parser.parse_args(argv)
     try:
         {"setup": cmd_setup, "keys": cmd_keys, "sweep": cmd_sweep}[args.command](args)

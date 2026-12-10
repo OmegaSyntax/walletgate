@@ -9,10 +9,11 @@ import threading
 import time
 import urllib.parse
 
+from . import _crypto as c
 from . import amounts
 from .chains import CHAINS, COINS, DEFAULT_ORDER, FAMILIES
 from .errors import ChainError, ConfigError, LimitError, OrderError, PriceError, WalletgateError
-from .keys import AccountKey, TonAddress, ensure_selftest
+from .keys import AccountKey, SolanaAddress, TonAddress, ensure_selftest
 from .rates import Rates
 from .readers import Readers
 from .store import (ACTIVE, APPROVED, CANCELLED, CONFIRMING, DONE, EXPIRED, LAPSED, PAID, REJECTED, REVIEW, WAITING,
@@ -71,7 +72,7 @@ class Gateway:
                 errors.append(f"addresses: unknown tag chain {family!r}")
                 continue
             try:
-                self.accounts[family] = TonAddress(text)
+                self.accounts[family] = {"ton": TonAddress, "solana": SolanaAddress}[FAMILIES[family]["kind"]](text)
             except ValueError as e:
                 errors.append(f"{FAMILIES[family]['env']}: {e}")
 
@@ -247,6 +248,8 @@ class Gateway:
             order["id"] = secrets.token_hex(12)
             if chain.model == "B":
                 order["memo"] = str(10_000_000 + secrets.randbelow(90_000_000))
+            if chain.family == "solana":
+                order["reference"] = c.b58encode(secrets.token_bytes(32))
             try:
                 self.store.insert(order)
                 return self._view(order)
@@ -375,7 +378,8 @@ class Gateway:
                 return
             coin = COINS[order["coin"]]
             chain = self.all_chains[coin.chain]
-            seen = self.readers.read(chain, coin, order["address"], order.get("memo"), order["created_at"])
+            extra = {"reference": order["reference"]} if order.get("reference") else {}
+            seen = self.readers.read(chain, coin, order["address"], order.get("memo"), order["created_at"], **extra)
             self._apply(order, coin, seen, now)
 
     def _apply(self, order, coin, seen, now):
@@ -483,6 +487,7 @@ class Gateway:
         values = {
             "address": order["address"], "amount": order["amount"], "units": order["units"],
             "memo": urllib.parse.quote(order.get("memo") or ""), "contract": coin.contract,
+            "reference": order.get("reference") or "",
         }
         link = coin.link or chain.link
         view = dict(order)

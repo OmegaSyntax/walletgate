@@ -91,15 +91,17 @@ final class FakeReader implements Walletgate\ChainReader
     public array $funded = [];
     public bool $fail = false;
     public array $calls = [];
+    public array $references = [];
 
     public function __construct()
     {
         $this->seen = new Seen();
     }
 
-    public function read(array $chain, array $coin, string $address, ?string $memo = null, int $since = 0): Seen
+    public function read(array $chain, array $coin, string $address, ?string $memo = null, int $since = 0, ?string $reference = null): Seen
     {
         $this->calls[] = $address;
+        $this->references[] = $reference;
         if ($this->fail) {
             throw new RuntimeException('endpoint down');
         }
@@ -499,6 +501,108 @@ run_test('readers', function () {
     ];
     $seen = $readers()->read($chains['ton'], $coins['usdtton'], TON_ADDRESS, '12345678', 0);
     same([$seen->total, $seen->confirmed, $seen->txids], ['4000000', '4000000', ['ok']], 'ton jetton');
+});
+
+run_test('new chains', function () use ($V) {
+    foreach ($V['solana']['good'] as $text) {
+        same((new Walletgate\SolanaAddress($text))->address(), $text, "solana good $text");
+    }
+    foreach ($V['solana']['bad'] as $item) {
+        throws(fn () => new Walletgate\SolanaAddress($item['input']), InvalidArgumentException::class, "solana bad {$item['error']}");
+    }
+    $key = fn (string $family) => current(array_filter($V['keys'], fn ($k) => $k['family'] === $family))['key'];
+    same((new Walletgate\AccountKey($key('doge'), 'doge'))->label, 'Dogecoin', 'doge label');
+    same((new Walletgate\AccountKey($key('bch'), 'bch'))->label, 'Bitcoin Cash', 'bch label');
+
+    $routes = [];
+    $calls = [];
+    $json = function (string $url, mixed $body = null, array $headers = []) use (&$routes, &$calls) {
+        $calls[] = [$url, $body];
+        foreach ($routes as $k => $value) {
+            if (str_contains($url, $k)) {
+                $result = is_callable($value) ? $value($url, $body) : $value;
+                if ($result instanceof Throwable) {
+                    throw $result;
+                }
+                return $result;
+            }
+        }
+        throw new RuntimeException("unexpected $url");
+    };
+    $now = 2000000000;
+    $readers = fn () => new Readers([], $json, fn ($u) => (string) $json($u), fn () => $now, fn ($m) => null);
+    $chains = Chains::chains();
+    $coins = Chains::coins();
+
+    $routes = ['bitcore.io/api/DOGE' => new RuntimeException('down'), 'blockcypher.com' => ['balance' => 500, 'unconfirmed_balance' => 250]];
+    $seen = $readers()->read($chains['doge'], $coins['doge'], 'D1');
+    same([$seen->total, $seen->confirmed], ['750', '500'], 'doge via blockcypher');
+    $routes = ['dogechain.info' => ['success' => 1, 'confirmed' => '1.5', 'unconfirmed' => '-0.2']];
+    $seen = $readers()->read(array_merge($chains['doge'], ['endpoints' => ['dogechain:https://dogechain.info/api/v1']]), $coins['doge'], 'D1');
+    same([$seen->total, $seen->confirmed], ['150000000', '150000000'], 'doge via dogechain');
+    $routes = ['bitcore.io/api/BCH' => new RuntimeException('down'), 'haskoin.com' => ['confirmed' => 7, 'unconfirmed' => 3]];
+    $seen = $readers()->read($chains['bch'], $coins['bch'], 'qqyx49mu0kkn9ftfj6hje6g2wfer34yfnq5tahq3q6');
+    same([$seen->total, $seen->confirmed], ['10', '7'], 'bch via haskoin');
+    same(end($calls)[0], 'https://api.haskoin.com/bch/address/bitcoincash:qqyx49mu0kkn9ftfj6hje6g2wfer34yfnq5tahq3q6/balance', 'haskoin gets the prefix');
+    $routes = ['3xpl.com' => ['data' => ['balances' => ['zcash-main' => ['zcash' => ['balance' => '12345']]]]]];
+    $seen = $readers()->read($chains['zec'], $coins['zec'], 't1');
+    same([$seen->total, $seen->confirmed], ['12345', '12345'], 'zec via 3xpl');
+
+    $merchant = 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk';
+    $usdc = $coins['usdcsol']['contract'];
+    $reference = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
+    $program = Readers::SOLANA_TOKEN_PROGRAM;
+    $ata = $V['solana']['usdc_token_account'];
+    same(Walletgate\Solana::tokenAccount($merchant, $usdc), $ata, 'solana associated token account');
+    $tokenTx = function (int $delta, array $keys = [], ?string $memo = null, ?string $mint = null, mixed $err = null) use ($usdc, $merchant, $program, $ata) {
+        $instructions = [['program' => 'spl-token', 'parsed' => ['type' => 'transferChecked']]];
+        if ($memo) {
+            $instructions[] = ['program' => 'spl-memo', 'parsed' => $memo];
+        }
+        $balance = fn (int $amount) => [['accountIndex' => 1, 'mint' => $mint ?? $usdc, 'owner' => $merchant, 'programId' => $program, 'uiTokenAmount' => ['amount' => (string) $amount]]];
+        return [
+            'transaction' => ['message' => ['accountKeys' => array_map(fn ($k) => ['pubkey' => $k], array_merge(['Payer', $ata], $keys)), 'instructions' => $instructions]],
+            'meta' => ['err' => $err, 'preTokenBalances' => $balance(1000), 'postTokenBalances' => $balance(1000 + $delta)],
+        ];
+    };
+    $sig = fn (string $s, array $extra = []) => array_merge(['signature' => $s, 'blockTime' => $now, 'err' => null, 'confirmationStatus' => 'finalized'], $extra);
+    $signatures = [$ata => [$sig('s1'), $sig('s2', ['blockTime' => null, 'confirmationStatus' => 'confirmed']), $sig('s3'),
+        $sig('s4', ['err' => ['InstructionError' => [0, 'x']]]), $sig('s5', ['blockTime' => $now - 10000]), $sig('s6'), $sig('s7')]];
+    $txs = [
+        's1' => $tokenTx(4000000, [$reference]), 's2' => $tokenTx(1000000, [], 'order 12345678'), 's3' => $tokenTx(9000000, [], '87654321'),
+        's4' => $tokenTx(9000000, [$reference]), 's5' => $tokenTx(9000000, [$reference]),
+        's6' => $tokenTx(9000000, [$reference], null, 'FakeUSDCmint1111111111111111111111111111111'), 's7' => $tokenTx(-500, [$reference]),
+    ];
+    $routes = ['solana-rpc.publicnode.com' => function ($url, $body) use (&$signatures, &$txs, $usdc, $merchant, $program) {
+        return match ($body['method']) {
+            'getSignaturesForAddress' => ['result' => $signatures[$body['params'][0]] ?? []],
+            'getTransaction' => ['result' => $txs[$body['params'][0]] ?? null],
+        };
+    }];
+    $calls = [];
+    $seen = $readers()->read($chains['solana'], $coins['usdcsol'], $merchant, '12345678', $now - 60, $reference);
+    same([$seen->total, $seen->confirmed, $seen->txids], ['5000000', '4000000', ['s1', 's2']], 'solana tokens by reference or memo');
+    same(array_values(array_map(fn ($c) => $c[1]['params'][0], array_filter($calls, fn ($c) => ($c[1]['method'] ?? '') === 'getSignaturesForAddress'))), [$ata], 'solana reads the associated token account');
+
+    $signatures = [$merchant => [$sig('x', ['confirmationStatus' => 'confirmed'])]];
+    $txs = ['x' => ['transaction' => ['message' => ['accountKeys' => array_map(fn ($k) => ['pubkey' => $k], ['Payer', $merchant, $reference]), 'instructions' => []]],
+        'meta' => ['err' => null, 'preBalances' => [10000000, 5], 'postBalances' => [1000000, 8000005]]]];
+    $seen = $readers()->read($chains['solana'], $coins['sol'], $merchant, '11111111', $now, $reference);
+    same([$seen->total, $seen->confirmed], ['8000000', '0'], 'solana native balance change');
+
+    $reader = new FakeReader();
+    $gateway = gateway($reader, new Clock(), ['addresses' => ['solana' => $merchant], 'chains' => 'solana']);
+    $order = $gateway->createOrder(5, 'usdcsol', 'r', '7');
+    check((bool) preg_match('/^\d{8}$/', (string) $order['memo']), 'solana memo');
+    same(strlen(Walletgate\Crypto::b58decode($order['reference'])), 32, 'solana reference');
+    same($order['payment_uri'], "solana:$merchant?amount=5.00&spl-token=$usdc&reference={$order['reference']}&memo={$order['memo']}", 'solana pay link');
+    $reader->seen = new Seen('5000000', '5000000');
+    $checked = $gateway->checkOrder($order['id'], true);
+    check(in_array($checked['status'], ['paid', 'done'], true), 'solana order paid');
+    same(end($reader->references), $order['reference'], 'reader got the reference');
+
+    $evm = gateway(new FakeReader(), new Clock(), ['chains' => 'hyperevm monad arc robinhood']);
+    same(array_column($evm->listChains(), 'chain'), ['hyperevm', 'monad', 'arc', 'robinhood'], 'new evm chains');
 });
 
 run_test('rate limit retry', function () {

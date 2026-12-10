@@ -8,9 +8,12 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
+from decimal import Decimal
+
 from . import _crypto as c
+from .chains import FAMILIES
 from .errors import ChainError
-from .keys import ton_raw
+from .keys import SOLANA_TOKEN_PROGRAM, solana_token_account, ton_raw
 
 log = logging.getLogger("walletgate")
 
@@ -18,6 +21,7 @@ TON_LOOKBACK = 5 * 86400
 TAG_CACHE_SECONDS = 15
 RATE_LIMIT_PAUSE = 1.5
 INTERNAL_TRANSFER = "0x178d4519"
+SOLANA_TX_CACHE = 5000
 
 
 @dataclass
@@ -56,9 +60,12 @@ class Readers:
         self.clock = clock
         self.sleep = sleep
         self._cache = {}
+        self._solana_txs = {}
         self._lock = threading.Lock()
 
-    def read(self, chain, coin, address, memo=None, since=0):
+    def read(self, chain, coin, address, memo=None, since=0, reference=None):
+        if chain.reader == "solana":
+            return self._solana(chain, coin, address, memo, since, reference)
         reader = getattr(self, f"_{chain.reader}", None)
         if reader is None:
             raise ChainError(f"no reader for {chain.reader}")
@@ -89,10 +96,10 @@ class Readers:
             return {"X-API-Key": key}
         return {}
 
-    def _cached(self, key, load):
+    def _cached(self, key, load, seconds=TAG_CACHE_SECONDS):
         with self._lock:
             hit = self._cache.get(key)
-        if hit and self.clock() - hit[0] < TAG_CACHE_SECONDS:
+        if hit and self.clock() - hit[0] < seconds:
             return hit[1]
         value = load()
         with self._lock:
@@ -121,6 +128,77 @@ class Readers:
             return seen
 
         return self._each(chain, run)
+
+    def _explorer(self, chain, coin, address, memo, since):
+        prefix = FAMILIES[chain.family].get("cashaddr")
+
+        def run(endpoint):
+            found = re.match(r"^([a-z0-9]+):(https?://.+)$", endpoint)
+            if not found:
+                raise ChainError(f"write {chain.id} endpoints as <kind>:<url>, e.g. 3xpl:https://sandbox-api.3xpl.com/zcash")
+            kind, base = found.group(1), found.group(2).rstrip("/")
+            if kind == "bitcore":
+                data = self.json(f"{base}/address/{address}/balance")
+                confirmed, pending = int(data["confirmed"]), int(data["unconfirmed"])
+            elif kind == "blockcypher":
+                data = self.json(f"{base}/addrs/{address}/balance")
+                confirmed, pending = int(data["balance"]), int(data["unconfirmed_balance"])
+            elif kind == "dogechain":
+                data = self.json(f"{base}/address/balance/{address}")
+                if not data.get("success"):
+                    raise ChainError(f"dogechain: {data}")
+                scale = Decimal(10) ** coin.decimals
+                confirmed, pending = int(Decimal(data["confirmed"]) * scale), int(Decimal(data["unconfirmed"]) * scale)
+            elif kind == "haskoin":
+                data = self.json(f"{base}/address/{prefix + ':' if prefix else ''}{address}/balance")
+                confirmed, pending = int(data["confirmed"]), int(data["unconfirmed"])
+            elif kind == "3xpl":
+                data = self.json(f"{base}/address/{address}?data=balances")
+                balances = ((data or {}).get("data") or {}).get("balances") or {}
+                confirmed = sum(int(v.get("balance") or 0) for module in balances.values() for v in module.values())
+                pending = 0
+            else:
+                raise ChainError(f"unknown explorer kind {kind!r}, use bitcore, blockcypher, dogechain, haskoin or 3xpl")
+            return Seen(confirmed + max(pending, 0), confirmed)
+
+        return self._each(chain, run)
+
+    def _solana(self, chain, coin, address, memo, since, reference):
+        account = solana_token_account(address, coin.contract) if coin.contract else address
+        signatures = self._cached(("sol-sigs", account), lambda: self._each(
+            chain, lambda url: self._rpc(url, "getSignaturesForAddress", [account, {"limit": 100, "commitment": "confirmed"}])))
+        seen = Seen()
+        txids = []
+        for item in signatures:
+            signature = item["signature"]
+            when = item.get("blockTime")
+            if signature in txids or item.get("err") is not None or (when is not None and when < since - 300):
+                continue
+            tx = self._solana_tx(chain, signature)
+            if not tx or (tx.get("meta") or {}).get("err") is not None or not solana_matches(tx, reference, memo):
+                continue
+            value = solana_received(tx, address, coin)
+            if value <= 0:
+                continue
+            seen.total += value
+            if item.get("confirmationStatus") == "finalized":
+                seen.confirmed += value
+            txids.append(signature)
+        seen.txids = tuple(txids)
+        return seen
+
+    def _solana_tx(self, chain, signature):
+        with self._lock:
+            if signature in self._solana_txs:
+                return self._solana_txs[signature]
+        tx = self._each(chain, lambda url: self._rpc(url, "getTransaction", [
+            signature, {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 1, "commitment": "confirmed"}]))
+        if tx:
+            with self._lock:
+                if len(self._solana_txs) >= SOLANA_TX_CACHE:
+                    self._solana_txs.pop(next(iter(self._solana_txs)))
+                self._solana_txs[signature] = tx
+        return tx
 
     def _rpc(self, url, method, params):
         data = self.json(url, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
@@ -267,6 +345,46 @@ class Readers:
             txids.append(tx["hash"])
         seen.txids = tuple(txids)
         return seen
+
+
+def _solana_keys(tx):
+    keys = ((tx.get("transaction") or {}).get("message") or {}).get("accountKeys") or []
+    return [k.get("pubkey") if isinstance(k, dict) else k for k in keys]
+
+
+def solana_matches(tx, reference, memo):
+    if reference and reference in _solana_keys(tx):
+        return True
+    if not memo:
+        return False
+    message = (tx.get("transaction") or {}).get("message") or {}
+    inner = [i for group in ((tx.get("meta") or {}).get("innerInstructions") or []) for i in group.get("instructions", [])]
+    for instruction in (message.get("instructions") or []) + inner:
+        parsed = instruction.get("parsed")
+        if instruction.get("program") == "spl-memo" and isinstance(parsed, str) and memo_matches(parsed, memo):
+            return True
+    return False
+
+
+def solana_received(tx, owner, coin):
+    meta = tx.get("meta") or {}
+    if not coin.contract:
+        keys = _solana_keys(tx)
+        if owner not in keys:
+            return 0
+        i = keys.index(owner)
+        return int(meta["postBalances"][i]) - int(meta["preBalances"][i])
+
+    def balances(name):
+        return {
+            b["accountIndex"]: int((b.get("uiTokenAmount") or {}).get("amount") or 0)
+            for b in meta.get(name) or []
+            if b.get("mint") == coin.contract and b.get("owner") == owner
+            and b.get("programId", SOLANA_TOKEN_PROGRAM) == SOLANA_TOKEN_PROGRAM
+        }
+
+    before = balances("preTokenBalances")
+    return sum(amount - before.get(i, 0) for i, amount in balances("postTokenBalances").items())
 
 
 def _comment(payload):

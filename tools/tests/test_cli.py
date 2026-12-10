@@ -24,9 +24,13 @@ def feed(monkeypatch, *lines):
 
 
 def test_setup_prints_public_settings_and_the_check_table(seed, monkeypatch, capsys):
-    feed(monkeypatch, "1", "0", "2")
+    feed(monkeypatch, "1", "0", "2", "1")
     cli.main(["setup"])
     out = capsys.readouterr().out
+    assert "WALLETGATE_DOGE_KEY=dgub" in out and "WALLETGATE_BCH_KEY=xpub" in out and "WALLETGATE_ZEC_KEY=xpub" in out
+    assert "WALLETGATE_SOLANA_ADDRESS=HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk" in out
+    assert "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC" in out and "qqyx49mu0kkn9ftfj6hje6g2wfer34yfnq5tahq3q6" in out
+    assert "t1XVXWCvpMgBvUaed4XDqWtgQgJSu1Ghz7F" in out
     assert "WALLETGATE_BTC_KEY=p2wpkh:zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs" in out
     assert "WALLETGATE_LTC_KEY" not in out
     assert "WALLETGATE_EVM_KEY=xpub6DCoCpSuQZB2jawqnGMEPS63ePKWkwWPH4TU45Q7LPXWuNd8TMtVxRrgjtEshuqpK3mdhaWHPFsBngh5GFZaM6si3yZdUsT8ddYM3PwnATt" in out
@@ -38,7 +42,7 @@ def test_setup_prints_public_settings_and_the_check_table(seed, monkeypatch, cap
 
 
 def test_setup_finds_a_pasted_address_the_app_moved_on_to(seed, monkeypatch, capsys):
-    feed(monkeypatch, "bc1qhxgzmkmwvrlwvlfn4qe57lx2qdfg8phycnsarn", "M7wtsL7wSHDBJVMWWhtQfTMSYYkyooAAXM", "0")
+    feed(monkeypatch, "bc1qhxgzmkmwvrlwvlfn4qe57lx2qdfg8phycnsarn", "M7wtsL7wSHDBJVMWWhtQfTMSYYkyooAAXM", "0", "0")
     cli.main(["setup"])
     out = capsys.readouterr().out
     assert "Found it: Native SegWit address #7 of m/84'/0'/0'" in out
@@ -61,3 +65,41 @@ def test_sweep_refuses_addresses_from_another_wallet(seed, tmp_path, monkeypatch
     cli.main(["sweep", "bsc", "--from", str(export)])
     out = capsys.readouterr().out
     assert "Wrong phrase or passphrase? Skipped." in out and "Dry run" in out
+
+
+def test_keys_prints_wif_for_the_new_utxo_coins(seed, capsys):
+    cli.main(["keys", "doge", "0"])
+    out = capsys.readouterr().out
+    line = next(l for l in out.splitlines() if l.startswith("#0"))
+    assert "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC" in line and line.split()[-1].startswith("Q")
+
+
+@pytest.mark.parametrize("content", [
+    MNEMONIC + "\n",
+    "\ufeff" + "\n".join(MNEMONIC.split()) + "\n",
+    " ".join(f"{i}. {w}" for i, w in enumerate(MNEMONIC.upper().split(), 1)),
+    ", ".join(MNEMONIC.split()) + "\r\n\r\n",
+])
+def test_seed_file_is_read_in_any_common_layout(tmp_path, monkeypatch, capsys, content):
+    path = tmp_path / "words.txt"
+    path.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": pytest.fail("asked to type the phrase"))
+    cli.main(["keys", "evm", "0", "--seed-file", str(path)])
+    out = capsys.readouterr().out
+    assert "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" in out and "Delete that file" in out
+
+
+def test_seed_file_passphrase_line_and_env_var(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "words.txt"
+    path.write_text(MNEMONIC + "\npassphrase: secret words\n", encoding="utf-8")
+    monkeypatch.setenv("WALLETGATE_SEED_FILE", str(path))
+    cli.main(["keys", "evm", "0"])
+    out = capsys.readouterr().out
+    assert "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" not in out and "#0  0x" in out
+
+
+def test_bad_seed_file_is_refused(tmp_path):
+    path = tmp_path / "words.txt"
+    path.write_text("abandon abandon about", encoding="utf-8")
+    with pytest.raises(SystemExit, match="valid 12/24-word"):
+        cli.main(["keys", "evm", "0", "--seed-file", str(path)])

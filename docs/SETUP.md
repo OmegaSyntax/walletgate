@@ -41,11 +41,18 @@ Never put the recovery words on the server, in a chat, or in a file. walletgate 
 | Arbitrum, Optimism | USDC, USDT, ETH | cents | ~1 min | order address, sweep later | cheap |
 | Avalanche, Sonic, Celo, Linea, ZKsync, Scroll, Mantle, Unichain, World Chain, Gnosis | USDC / USDT / native | cents | <1 min | order address, sweep later | turn on only if your customers ask |
 | Ethereum (ERC20) | USDT, USDC, ETH | dollars | ~3 min | order address, sweep later | expensive for small amounts |
+| HyperEVM, Monad | USDC, USDT0, HYPE / MON | cents | <1 min | order address, sweep later | for Hyperliquid and Monad users |
+| Arc | USDC | cents (paid in USDC) | <1 min | order address, sweep later | Circle's chain; fees are paid in USDC itself |
+| Robinhood Chain | ETH | cents | ~1 min | order address, sweep later | ETH only for now |
+| Solana | USDC, USDT, SOL | under a cent | ~30 s | your wallet directly | Phantom and Solflare pay by scanning the QR; see step 3 |
+| Dogecoin | DOGE | cents | ~2 min | order address (export keys) | |
+| Bitcoin Cash | BCH | under a cent | 10–20 min | your wallet (restore the words in Electron Cash) | |
+| Zcash (transparent) | ZEC | cents | ~3 min | order address (export keys) | transparent `t1` addresses only, one free data source |
 | Litecoin | LTC | cents | ~5 min | your wallet (restore the words) | cheap and simple |
 | Bitcoin | BTC | dollars | 10–30 min | your wallet (restore the words) | slow and costly for small amounts |
 | TON | TON, USDT | cents | ~1 min | your wallet directly | needs a memo, see step 3 |
 
-For small amounts offer TRON, BNB Chain, Polygon, Base, Arbitrum or TON. A chain is only offered when its key or
+For small amounts offer TRON, BNB Chain, Solana, Polygon, Base, Arbitrum or TON. A chain is only offered when its key or
 address is set, and you can choose the order customers see (step 6).
 
 ## 3. Prepare tag-chain wallets once
@@ -54,9 +61,14 @@ Only for the chains you enable that use one address plus a memo:
 
 - **TON**: nothing to prepare. Use your own wallet address (Tonkeeper, MyTonWallet), **never** an exchange deposit
   address. TON USDT arrives in the same wallet.
+- **Solana**: use your own wallet address (Phantom, Solflare, Trust Wallet), **never** an exchange deposit address.
+  Keep a little SOL in it, and receive a small amount of USDC and USDT once, so the token accounts exist (wallets
+  create them when paying by QR, but some exchanges refuse to send to an address that has none). The public Solana
+  servers allow few requests: for real traffic get a free RPC key (Helius, QuickNode, Alchemy…) and set
+  `WALLETGATE_SOLANA_API=https://…your key…`.
 
-Solana, XRP, Stellar, Algorand and Hedera need account activation and token opt-ins. They are planned for a later
-release, and this section will cover them.
+XRP, Stellar, Algorand and Hedera need account activation and token opt-ins. They are planned for a later release,
+and this section will cover them.
 
 ## 4. Run the owner tool on your own computer
 
@@ -76,7 +88,10 @@ walletgate-tools setup
 ```
 
 1. It asks for your recovery phrase (typing is hidden) and the passphrase if your wallet has one (most don't: just
-   press Enter).
+   press Enter). To avoid typing it every time, save the words in a text file and run
+   `walletgate-tools setup --seed-file words.txt` (any layout works: one line, one word per line, numbered, or with
+   commas; add a line `passphrase: …` if you have one). **Delete that file afterwards**: anyone who reads it owns
+   your wallet.
 2. **Bitcoin and Litecoin**: it lists the first address of each address type (Native SegWit `bc1q…`, Taproot `bc1p…`,
    Nested SegWit `3…`, Legacy `1…`). Open your wallet app's Receive screen and type the number of the one it shows.
    If none matches, **paste the address your app shows** and the tool searches your wallet for it: other account
@@ -85,19 +100,27 @@ walletgate-tools setup
    - If it says "change address", you copied from a transaction, not from the Receive screen.
    - Litecoin `ltcmweb1…` addresses are private MWEB addresses that nobody can watch; paste the normal one.
    - Type `0` to skip a coin.
-3. **EVM chains and TRON**: nothing to choose. Every EVM chain uses the same key and the same address as MetaMask/Trust
-   Wallet account 1.
+3. **EVM chains, TRON, Dogecoin, Bitcoin Cash and Zcash**: nothing to choose. Every EVM chain uses the same key and
+   the same address as MetaMask/Trust Wallet account 1.
 4. **TON**: pick the address your TON app shows (W5 or V4), or paste it.
+5. **Solana**: confirm the address it shows (the one Phantom, Solflare and Trust Wallet use for these words), or paste
+   yours.
 
 It ends by printing a block like this:
 
 ```
 WALLETGATE_BTC_KEY=p2wpkh:zpub6r…
 WALLETGATE_LTC_KEY=p2wpkh:zpub6r…
+WALLETGATE_DOGE_KEY=dgub8r…
+WALLETGATE_BCH_KEY=xpub6B…
+WALLETGATE_ZEC_KEY=xpub6C…
 WALLETGATE_EVM_KEY=xpub6D…
 WALLETGATE_TRON_KEY=xpub6D…
 WALLETGATE_TON_ADDRESS=UQ…
+WALLETGATE_SOLANA_ADDRESS=HAgk…
 ```
+
+Leave out the lines of coins you don't want to take.
 
 and a table with the **first address** of each coin. Keep that table: you'll compare it in step 8.
 
@@ -196,9 +219,11 @@ On every chain except TON, each order has its own address (wallet index 1, 2, 3,
 Your wallet app shows only the main address, so **a paid order does not show up in the app by itself**. The money is
 safe: the order addresses belong to your recovery phrase.
 
-- **TON**: nothing to do, payments land in your wallet.
-- **Bitcoin and Litecoin**: restore the same words in Sparrow or Electrum and raise the gap limit; all payments then
-  show as one balance.
+- **TON and Solana**: nothing to do, payments land in your wallet.
+- **Bitcoin, Litecoin and Bitcoin Cash**: restore the same words in Sparrow, Electrum or Electron Cash and raise the
+  gap limit; all payments then show as one balance.
+- **Dogecoin and Zcash**: export the key of a paid order address with `walletgate-tools keys doge 5` (or `zec`) and
+  import it in your wallet.
 - **EVM chains and TRON**: `walletgate-tools sweep <chain>` moves paid orders into your main address. It needs a little
   of the chain's own coin (BNB, POL, ETH, TRX) on the main address for fees; some wallets can pay the fee in USDT
   instead.

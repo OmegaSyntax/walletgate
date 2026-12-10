@@ -335,6 +335,62 @@ final class Crypto
         return self::bech32Encode($hrp, array_merge([$version], self::toWords($program)), $version > 0);
     }
 
+    public static function cashaddr(string $prefix, int $version, string $payload): string
+    {
+        $words = self::toWords(chr($version) . $payload);
+        $values = array_merge(array_map(fn ($ch) => ord($ch) & 31, str_split($prefix)), [0], $words, array_fill(0, 8, 0));
+        $gen = [0x98f2bc8e61, 0x79b76d99e2, 0xf33e5fb3c4, 0xae2eabe2a8, 0x1e4f43e470];
+        $chk = 1;
+        foreach ($values as $v) {
+            $top = $chk >> 35;
+            $chk = (($chk & 0x07ffffffff) << 5) ^ $v;
+            for ($i = 0; $i < 5; $i++) {
+                if (($top >> $i) & 1) {
+                    $chk ^= $gen[$i];
+                }
+            }
+        }
+        $chk ^= 1;
+        $out = '';
+        foreach (array_merge($words, array_map(fn ($i) => ($chk >> (5 * (7 - $i))) & 31, range(0, 7))) as $d) {
+            $out .= self::BECH32[$d];
+        }
+        return $out;
+    }
+
+    public static function versionBytes(int $value): string
+    {
+        $out = '';
+        do {
+            $out = chr($value & 0xff) . $out;
+            $value >>= 8;
+        } while ($value > 0);
+        return $out;
+    }
+
+    public static function ed25519OnCurve(string $raw): bool
+    {
+        if (strlen($raw) !== 32) {
+            return false;
+        }
+        $p = M::fromHex('7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed');
+        $d = M::fromHex('52036cee2b6ffe738cc740797779e89800700a4d4141d8ab75eb4dca135978a3');
+        $sign = ord($raw[31]) >> 7;
+        $raw[31] = chr(ord($raw[31]) & 0x7f);
+        $y = M::fromBytes(strrev($raw));
+        if (M::cmp($y, $p) >= 0) {
+            return false;
+        }
+        $yy = M::mod(M::mul($y, $y), $p);
+        $u = M::mod(M::sub($yy, M::of(1)), $p);
+        $v = M::mod(M::add(M::mul($d, $yy), M::of(1)), $p);
+        $x2 = M::mod(M::mul($u, M::powmod($v, M::sub($p, M::of(2)), $p)), $p);
+        if (M::isZero($x2)) {
+            return $sign === 0;
+        }
+        return M::cmp(M::powmod($x2, M::div(M::sub($p, M::of(1)), M::of(2)), $p), M::of(1)) === 0;
+    }
+
     public static function taggedHash(string $tag, string $data): string
     {
         $t = self::sha256($tag);

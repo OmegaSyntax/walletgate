@@ -6,7 +6,7 @@ namespace Walletgate;
 
 final class Gateway
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
     public const LATE_EVERY = 10;
     public const LATE_WINDOW = 3 * 86400;
     public const CONFIRM_TIMEOUT = 2 * 86400;
@@ -70,7 +70,7 @@ final class Gateway
                 continue;
             }
             try {
-                $this->accounts[$family] = new TonAddress((string) $text);
+                $this->accounts[$family] = $families[$family]['kind'] === 'solana' ? new SolanaAddress((string) $text) : new TonAddress((string) $text);
             } catch (\InvalidArgumentException $e) {
                 $errors[] = "{$families[$family]['env']}: {$e->getMessage()}";
             }
@@ -306,6 +306,9 @@ final class Gateway
             if (Chains::model($chain) === 'B') {
                 $order['memo'] = (string) random_int(10000000, 99999999);
             }
+            if ($chain['family'] === 'solana') {
+                $order['reference'] = Crypto::b58encode(random_bytes(32));
+            }
             try {
                 $this->store->insert($order);
                 return $this->view($order);
@@ -479,7 +482,9 @@ final class Gateway
         }
         $coin = Chains::coins()[$order['coin']];
         $chain = $this->allChains[$coin['chain']];
-        $seen = $this->readers->read($chain, $coin, $order['address'], $order['memo'], (int) $order['created_at']);
+        $seen = $order['reference']
+            ? $this->readers->read($chain, $coin, $order['address'], $order['memo'], (int) $order['created_at'], $order['reference'])
+            : $this->readers->read($chain, $coin, $order['address'], $order['memo'], (int) $order['created_at']);
         $this->apply($order, $coin, $seen, $now);
     }
 
@@ -608,7 +613,8 @@ final class Gateway
         $chain = $this->allChains[$coin['chain']];
         $received = $order['received'] ?: '0';
         $values = ['{address}' => $order['address'], '{amount}' => $order['amount'], '{units}' => $order['units'],
-            '{memo}' => rawurlencode((string) ($order['memo'] ?? '')), '{contract}' => $coin['contract']];
+            '{memo}' => rawurlencode((string) ($order['memo'] ?? '')), '{contract}' => $coin['contract'],
+            '{reference}' => (string) ($order['reference'] ?? '')];
         $link = $coin['link'] ?: $chain['link'];
         return array_merge($order, [
             'symbol' => $coin['symbol'],

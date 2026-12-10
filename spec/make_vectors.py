@@ -28,7 +28,11 @@ REFERENCE = {
     ("ltc", "p2pkh"): {0: "LUWPbpM43E2p7ZSh8cyTBEkvpHmr3cB8Ez"},
     ("evm", "evm"): {0: "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", 7: "0x593814d3309e2dF31D112824F0bb5aa7Cb0D7d47"},
     ("tron", "tron"): {0: "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH", 7: "TFj86XAQYBPvwUknt9yxmbc4k3zwUC7iVW"},
+    ("doge", "p2pkh"): {0: "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC", 1: "DAcDAtJRztxBHyA6D6h8du1HguyTR43Mas"},
+    ("bch", "p2pkh"): {0: "qqyx49mu0kkn9ftfj6hje6g2wfer34yfnq5tahq3q6", 1: "qp8sfdhgjlq68hlzka9lcsxtcnvuvnd0xqxugfzzc5"},
+    ("zec", "p2pkh"): {0: "t1XVXWCvpMgBvUaed4XDqWtgQgJSu1Ghz7F", 1: "t1aQ2b1XszNVo15BguYLbQGqETBL9QZA8Jq"},
 }
+SOLANA_TEST_ADDRESS = "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk"
 REFERENCE_KEYS = {
     ("btc", "p2wpkh"): "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs",
     ("btc", "p2tr"): "p2tr:xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ",
@@ -46,14 +50,18 @@ BIP = {
     ("ltc", "p2pkh"): (Bip44, Bip44Coins.LITECOIN), ("ltc", "p2sh-p2wpkh"): (Bip49, Bip49Coins.LITECOIN),
     ("ltc", "p2wpkh"): (Bip84, Bip84Coins.LITECOIN),
     ("evm", "evm"): (Bip44, Bip44Coins.ETHEREUM), ("tron", "tron"): (Bip44, Bip44Coins.TRON),
+    ("doge", "p2pkh"): (Bip44, Bip44Coins.DOGECOIN), ("bch", "p2pkh"): (Bip44, Bip44Coins.BITCOIN_CASH),
+    ("zec", "p2pkh"): (Bip44, Bip44Coins.ZCASH),
 }
+for _family, _coin in (("doge", Bip44Coins.DOGECOIN), ("bch", Bip44Coins.BITCOIN_CASH), ("zec", Bip44Coins.ZCASH)):
+    REFERENCE_KEYS[(_family, "p2pkh")] = Bip44.FromSeed(SEED, _coin).Purpose().Coin().Account(0).PublicKey().ToExtended()
 
 
 def bip_addresses(family, kind):
     cls, coin = BIP[(family, kind)]
     account = cls.FromSeed(SEED, coin).Purpose().Coin().Account(0)
     chain = account.Change(Bip44Changes.CHAIN_EXT)
-    return account, {i: chain.AddressIndex(i).PublicKey().ToAddress() for i in INDEXES}
+    return account, {i: chain.AddressIndex(i).PublicKey().ToAddress().removeprefix("bitcoincash:") for i in INDEXES}
 
 
 def key_vectors():
@@ -83,6 +91,7 @@ def bad_keys():
         {"family": "btc", "key": "p2xx:" + good, "error": "type"},
         {"family": "ltc", "key": "p2tr:" + REFERENCE_KEYS[("ltc", "p2pkh")], "error": "type"},
         {"family": "evm", "key": MNEMONIC, "error": "phrase"},
+        {"family": "doge", "key": REFERENCE_KEYS[("btc", "p2wpkh")], "error": "type"},
     ]
 
 
@@ -139,6 +148,42 @@ def ton_vectors():
     }
 
 
+def program_address(seeds, program):
+    for bump in range(255, -1, -1):
+        digest = c.sha256(b"".join(seeds) + bytes([bump]) + program + b"ProgramDerivedAddress")
+        if not c.ed25519_on_curve(digest):
+            return digest
+    raise AssertionError("no program address")
+
+
+def solana_vectors():
+    from bip_utils import Bip44Changes as Changes
+    derived = Bip44.FromSeed(SEED, Bip44Coins.SOLANA).Purpose().Coin().Account(0).Change(Changes.CHAIN_EXT).PublicKey().ToAddress()
+    assert derived == SOLANA_TEST_ADDRESS, derived
+    owner = c.b58decode(SOLANA_TEST_ADDRESS)
+    token_program = c.b58decode("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
+    usdc = c.b58decode("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")
+    ata = c.b58encode(program_address([owner, token_program, usdc], c.b58decode("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")))
+    secret = c.b58encode(bytes(range(1, 65)))
+    good = [SOLANA_TEST_ADDRESS, "11111111111111111111111111111111", "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"]
+    for text in good:
+        assert keys.SolanaAddress(text).address() == text, text
+    bad = [
+        {"input": ata, "error": "offcurve"},
+        {"input": secret, "error": "private"},
+        {"input": SOLANA_TEST_ADDRESS[:-3], "error": "length"},
+        {"input": SOLANA_TEST_ADDRESS[:-1] + "0", "error": "character"},
+        {"input": MNEMONIC, "error": "phrase"},
+    ]
+    for item in bad:
+        try:
+            keys.SolanaAddress(item["input"])
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {item}")
+    return {"good": good, "bad": bad, "usdc_token_account": ata}
+
+
 def main():
     vectors = {
         "seed": MNEMONIC,
@@ -148,6 +193,7 @@ def main():
         "bad_keys": bad_keys(),
         "same_account_id": same_account_ids(),
         "ton": ton_vectors(),
+        "solana": solana_vectors(),
     }
     vectors.update(json.loads((ROOT / "spec" / "vectors.base.json").read_text("utf-8")))
     (ROOT / "spec" / "vectors.json").write_text(json.dumps(vectors, indent=1, ensure_ascii=False) + "\n", "utf-8")

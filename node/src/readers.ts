@@ -1,12 +1,15 @@
 import * as c from "./crypto";
-import { Chain, Coin } from "./chains";
+import { Chain, Coin, FAMILIES } from "./chains";
 import { ChainError } from "./errors";
-import { tonRaw } from "./keys";
+import { SOLANA_TOKEN_PROGRAM, solanaTokenAccount, tonRaw } from "./keys";
+
+export { SOLANA_TOKEN_PROGRAM };
 
 export const TON_LOOKBACK = 5 * 86400;
 export const TAG_CACHE_SECONDS = 15;
 export const RATE_LIMIT_PAUSE = 1.5;
 const INTERNAL_TRANSFER = "0x178d4519";
+const SOLANA_TX_CACHE = 5000;
 
 export interface Seen {
   total: bigint;
@@ -54,6 +57,7 @@ function commentOf(payload: any): string {
 
 export class Readers {
   private cache = new Map<string, [number, any]>();
+  private solanaTxs = new Map<string, any>();
 
   constructor(
     private apiKeys: Record<string, string | undefined> = {},
@@ -64,8 +68,12 @@ export class Readers {
     private sleep: (seconds: number) => Promise<void> = (s) => new Promise((r) => setTimeout(r, s * 1000)),
   ) {}
 
-  async read(chain: Chain, coin: Coin, address: string, memo: string | null = null, since = 0): Promise<Seen> {
+  async read(chain: Chain, coin: Coin, address: string, memo: string | null = null, since = 0, reference: string | null = null): Promise<Seen> {
     switch (chain.reader) {
+      case "explorer":
+        return this.explorer(chain, coin, address);
+      case "solana":
+        return this.solana(chain, coin, address, memo, since, reference);
       case "esplora":
         return this.esplora(chain, address);
       case "evm":
@@ -107,9 +115,9 @@ export class Readers {
     return {};
   }
 
-  private async cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  private async cached<T>(key: string, load: () => Promise<T>, seconds = TAG_CACHE_SECONDS): Promise<T> {
     const hit = this.cache.get(key);
-    if (hit && this.clock() - hit[0] < TAG_CACHE_SECONDS) return hit[1];
+    if (hit && this.clock() - hit[0] < seconds) return hit[1];
     const value = await load();
     this.cache.set(key, [this.clock(), value]);
     return value;
@@ -132,6 +140,71 @@ export class Readers {
       }
       return out;
     });
+  }
+
+  private explorer(chain: Chain, coin: Coin, address: string): Promise<Seen> {
+    const prefix = FAMILIES[chain.family].cashaddr;
+    return this.each(chain, async (endpoint) => {
+      const found = /^([a-z0-9]+):(https?:\/\/.+)$/.exec(endpoint);
+      if (!found) throw new ChainError(`write ${chain.id} endpoints as <kind>:<url>, e.g. 3xpl:https://sandbox-api.3xpl.com/zcash`);
+      const kind = found[1];
+      const base = found[2].replace(/\/+$/, "");
+      let confirmed: bigint;
+      let pending = 0n;
+      if (kind === "bitcore") {
+        const data = await this.json(`${base}/address/${address}/balance`);
+        [confirmed, pending] = [BigInt(data.confirmed), BigInt(data.unconfirmed)];
+      } else if (kind === "blockcypher") {
+        const data = await this.json(`${base}/addrs/${address}/balance`);
+        [confirmed, pending] = [BigInt(data.balance), BigInt(data.unconfirmed_balance)];
+      } else if (kind === "dogechain") {
+        const data = await this.json(`${base}/address/balance/${address}`);
+        if (!data?.success) throw new ChainError(`dogechain: ${JSON.stringify(data)}`);
+        [confirmed, pending] = [decimalUnits(data.confirmed, coin.decimals), decimalUnits(data.unconfirmed, coin.decimals)];
+      } else if (kind === "haskoin") {
+        const data = await this.json(`${base}/address/${prefix ? prefix + ":" : ""}${address}/balance`);
+        [confirmed, pending] = [BigInt(data.confirmed), BigInt(data.unconfirmed)];
+      } else if (kind === "3xpl") {
+        const data = await this.json(`${base}/address/${address}?data=balances`);
+        const balances = data?.data?.balances ?? {};
+        confirmed = 0n;
+        for (const module of Object.values<any>(balances)) for (const v of Object.values<any>(module)) confirmed += BigInt(v.balance ?? 0);
+      } else {
+        throw new ChainError(`unknown explorer kind ${JSON.stringify(kind)}, use bitcore, blockcypher, dogechain, haskoin or 3xpl`);
+      }
+      return seen(confirmed + (pending > 0n ? pending : 0n), confirmed);
+    });
+  }
+
+  private async solana(chain: Chain, coin: Coin, address: string, memo: string | null, since: number, reference: string | null): Promise<Seen> {
+    const account = coin.contract ? solanaTokenAccount(address, coin.contract) : address;
+    const signatures: any[] = await this.cached(`sol-sigs:${account}`, () =>
+      this.each(chain, (url) => this.rpc(url, "getSignaturesForAddress", [account, { limit: 100, commitment: "confirmed" }])));
+    const out = seen();
+    for (const item of signatures) {
+      const signature = item.signature;
+      const when = item.blockTime;
+      if (out.txids.includes(signature) || item.err != null || (when != null && when < since - 300)) continue;
+      const tx = await this.solanaTx(chain, signature);
+      if (!tx || tx.meta?.err != null || !solanaMatches(tx, reference, memo)) continue;
+      const value = solanaReceived(tx, address, coin);
+      if (value <= 0n) continue;
+      out.total += value;
+      if (item.confirmationStatus === "finalized") out.confirmed += value;
+      out.txids.push(signature);
+    }
+    return out;
+  }
+
+  private async solanaTx(chain: Chain, signature: string): Promise<any> {
+    if (this.solanaTxs.has(signature)) return this.solanaTxs.get(signature);
+    const tx = await this.each(chain, (url) =>
+      this.rpc(url, "getTransaction", [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" }]));
+    if (tx) {
+      if (this.solanaTxs.size >= SOLANA_TX_CACHE) this.solanaTxs.delete(this.solanaTxs.keys().next().value!);
+      this.solanaTxs.set(signature, tx);
+    }
+    return tx;
   }
 
   private async rpc(url: string, method: string, params: unknown[]): Promise<any> {
@@ -263,4 +336,45 @@ export class Readers {
     }
     return out;
   }
+}
+
+function decimalUnits(text: unknown, decimals: number): bigint {
+  const value = String(text ?? "0").trim();
+  const negative = value.startsWith("-");
+  const [whole, fraction = ""] = value.replace(/^[-+]/, "").split(".");
+  const units = BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+  return negative ? -units : units;
+}
+
+const solanaKeys = (tx: any): string[] =>
+  (tx?.transaction?.message?.accountKeys ?? []).map((k: any) => (typeof k === "string" ? k : k?.pubkey));
+
+export function solanaMatches(tx: any, reference: string | null, memo: string | null): boolean {
+  if (reference && solanaKeys(tx).includes(reference)) return true;
+  if (!memo) return false;
+  const inner = (tx?.meta?.innerInstructions ?? []).flatMap((group: any) => group.instructions ?? []);
+  return [...(tx?.transaction?.message?.instructions ?? []), ...inner].some(
+    (ins: any) => ins.program === "spl-memo" && typeof ins.parsed === "string" && memoMatches(ins.parsed, memo),
+  );
+}
+
+export function solanaReceived(tx: any, owner: string, coin: Coin): bigint {
+  const meta = tx?.meta ?? {};
+  if (!coin.contract) {
+    const i = solanaKeys(tx).indexOf(owner);
+    return i < 0 ? 0n : BigInt(meta.postBalances[i]) - BigInt(meta.preBalances[i]);
+  }
+  const balances = (name: string) => {
+    const out = new Map<number, bigint>();
+    for (const b of meta[name] ?? []) {
+      if (b.mint === coin.contract && b.owner === owner && (b.programId ?? SOLANA_TOKEN_PROGRAM) === SOLANA_TOKEN_PROGRAM) {
+        out.set(b.accountIndex, BigInt(b.uiTokenAmount?.amount ?? 0));
+      }
+    }
+    return out;
+  };
+  const before = balances("preTokenBalances");
+  let total = 0n;
+  for (const [i, amount] of balances("postTokenBalances")) total += amount - (before.get(i) ?? 0n);
+  return total;
 }

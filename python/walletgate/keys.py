@@ -39,9 +39,11 @@ def utxo_address(family, kind, pub):
     if kind == "p2tr":
         return c.segwit_address(spec["hrp"], 1, taproot_output_key(pub))
     if kind == "p2sh-p2wpkh":
-        return c.b58encode_check(bytes([spec["p2sh"]]) + c.hash160(b"\x00\x14" + c.hash160(pub)))
+        return c.b58encode_check(c.version_bytes(spec["p2sh"]) + c.hash160(b"\x00\x14" + c.hash160(pub)))
     if kind == "p2pkh":
-        return c.b58encode_check(bytes([spec["p2pkh"]]) + c.hash160(pub))
+        if spec.get("cashaddr"):
+            return c.cashaddr(spec["cashaddr"], 0, c.hash160(pub))
+        return c.b58encode_check(c.version_bytes(spec["p2pkh"]) + c.hash160(pub))
     raise ValueError(f"unknown address type {kind!r}")
 
 
@@ -84,7 +86,7 @@ class AccountKey:
             if kind not in spec["types"]:
                 raise ValueError(f"unknown address type {kind!r} for {family}, use one of: {', '.join(spec['types'])}")
             self.kind = kind
-            self.label = f"{spec['label']} ({TYPE_NAMES[kind]})"
+            self.label = spec["label"] if len(spec["types"]) == 1 else f"{spec['label']} ({TYPE_NAMES[kind]})"
         else:
             if kind:
                 raise ValueError("only BTC and LTC keys take an address type prefix")
@@ -162,6 +164,47 @@ class TonAddress:
 
     def address(self, index=0):
         return self.friendly
+
+
+SOLANA_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+SOLANA_ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+
+
+def solana_token_account(owner, mint):
+    seeds = c.b58decode(owner) + c.b58decode(SOLANA_TOKEN_PROGRAM) + c.b58decode(mint)
+    program = c.b58decode(SOLANA_ATA_PROGRAM)
+    for bump in range(255, -1, -1):
+        digest = c.sha256(seeds + bytes([bump]) + program + b"ProgramDerivedAddress")
+        if not c.ed25519_on_curve(digest):
+            return c.b58encode(digest)
+    raise ValueError("no token account address for this owner and mint")
+
+
+class SolanaAddress:
+    model = "B"
+    family = "solana"
+    kind = "solana"
+    label = "Solana"
+
+    def __init__(self, text):
+        text = (text or "").strip()
+        if len(text.split()) >= 12:
+            raise ValueError("this looks like a recovery phrase. Never put it on the server, use your wallet's address")
+        try:
+            raw = c.b58decode(text)
+        except ValueError:
+            raise ValueError("not a Solana address") from None
+        if len(raw) == 64:
+            raise ValueError("this is a PRIVATE key. Never put it on the server, use the address from your wallet's Receive screen")
+        if len(raw) != 32:
+            raise ValueError("not a Solana address (it must be 32 bytes)")
+        if not c.ed25519_on_curve(raw):
+            raise ValueError("this is not a wallet address (maybe a token account). Use the address from your wallet's Receive screen")
+        self.text = c.b58encode(raw)
+        self.id = c.sha256(raw).hex()[:12]
+
+    def address(self, index=0):
+        return self.text
 
 
 def load_vectors():

@@ -22,9 +22,11 @@ class FakeReader:
         self.funded = set()
         self.fail = False
         self.calls = []
+        self.references = []
 
-    def read(self, chain, coin, address, memo=None, since=0):
+    def read(self, chain, coin, address, memo=None, since=0, reference=None):
         self.calls.append((chain.id, coin.id, address, memo))
+        self.references.append(reference)
         if self.fail:
             raise RuntimeError("endpoint down")
         if address in self.funded:

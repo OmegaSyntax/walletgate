@@ -32,7 +32,7 @@ succeeded, carries the memo (digits compared, so `#12345678` or `order 1234 5678
 creation − 300 s. Matching transfers of the right asset are summed. One reader call per merchant address serves all
 open orders on that chain for 15 s.
 
-## Families (tier 1)
+## Families
 
 | family | model | address | key setting |
 |---|---|---|---|
@@ -41,6 +41,10 @@ open orders on that chain for 15 s.
 | evm | A | keccak256(uncompressed pubkey)[12:], EIP-55; one key for every EVM chain | `WALLETGATE_EVM_KEY` |
 | tron | A | base58check(0x41 ‖ the EVM 20 bytes) | `WALLETGATE_TRON_KEY` |
 | ton | B | the merchant's wallet, shown non-bounceable (`UQ…`) | `WALLETGATE_TON_ADDRESS` |
+| doge | A | p2pkh `D…` (version 0x1e); `dgub` and `xpub` keys both accepted | `WALLETGATE_DOGE_KEY` |
+| bch | A | CashAddr p2pkh `q…`, stored without the `bitcoincash:` prefix | `WALLETGATE_BCH_KEY` |
+| zec | A | transparent p2pkh `t1…` (two-byte version 0x1cb8); shielded addresses are not supported | `WALLETGATE_ZEC_KEY` |
+| solana | B | the merchant's wallet (32-byte ed25519 key, must be on the curve, so token accounts and private keys are refused) | `WALLETGATE_SOLANA_ADDRESS` |
 
 ## Readers
 
@@ -51,6 +55,8 @@ open orders on that chain for 15 s.
 | tron | `/wallet/triggerconstantcontract balanceOf` or `/wallet/getaccount` | the same on `/walletsolidity` |
 | ton (TON) | toncenter v3 `/transactions` of the merchant address; incoming, not bounced, `text_comment` with the memo | `finality == finalized` and not emulated |
 | ton (jetton) | the merchant's canonical jetton wallet for the master (looked up via `/jetton/wallets`, accepted only when its `code_hash` equals the master's `jetton_wallet_code_hash`); its incoming `jetton_internal_transfer` (opcode `0x178d4519`) messages that did not abort, with the memo in the forward payload | finalized |
+| explorer (DOGE, BCH, ZEC) | confirmed + unconfirmed balance; endpoints are written `<kind>:<url>` with kind `bitcore`, `blockcypher`, `dogechain`, `haskoin` or `3xpl` | the confirmed balance (one block) |
+| solana | `getSignaturesForAddress` on the merchant address (SOL) or on its associated token account for the mint (derived locally, never looked up); each transaction read once with `getTransaction` (`jsonParsed`, `maxSupportedTransactionVersion: 1`). It counts when the order's `reference` key is among the account keys, or an SPL Memo instruction carries the memo; the amount is the merchant's SOL balance change, or the change of token balances with owner = merchant, the exact mint and the classic Token program | `confirmationStatus == finalized` |
 
 Endpoints are tried in order; an HTTP 429 is retried once on the same endpoint after 1.5 s.
 

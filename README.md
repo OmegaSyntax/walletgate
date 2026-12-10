@@ -5,8 +5,8 @@ server to run. Libraries for **Python**, **Node.js** and **PHP**. MIT licensed.
 
 - Your server only gets your wallet's **public** key. It can make payment addresses but can never spend.
 - walletgate reads the public blockchain and calls your code when an order is paid.
-- 20 chains: USDT and USDC on TRON, BNB Chain, Polygon, Base, Arbitrum, Ethereum and more, plus Bitcoin, Litecoin and
-  TON.
+- 28 chains: USDT and USDC on TRON, BNB Chain, Solana, Polygon, Base, Arbitrum, Ethereum, HyperEVM, Monad, Arc and
+  more, plus Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, Zcash and TON.
 
 > **Read [Where is my money?](docs/GETTING-PAID.md) before your first payment.** On most chains each order gets its own
 > address from your wallet, so a payment does not show up on the first address of your wallet app until you move it.
@@ -94,8 +94,9 @@ Next: the step-by-step guide for shop and bot owners, **[docs/SETUP.md](docs/SET
 
 | chains | where the money lands | what you do |
 |---|---|---|
-| TON | your main address (the customer adds a comment) | nothing |
-| Bitcoin, Litecoin | a fresh address per order | restore your phrase in Electrum or Sparrow, raise the gap limit: everything shows as one balance |
+| TON, Solana | your main address (the order is matched by a comment or a hidden reference) | nothing |
+| Bitcoin, Litecoin, Bitcoin Cash | a fresh address per order | restore your phrase in Electrum, Sparrow or Electron Cash and raise the gap limit: everything shows as one balance |
+| Dogecoin, Zcash | a fresh address per order | export the order's key with `walletgate-tools keys` and import it in your wallet |
 | TRON, BNB Chain and the other EVM chains | a fresh address per order | move it to your main address with `walletgate-tools sweep`, or with a wallet that pays fees in USDT |
 
 All of it is explained step by step in **[Where is my money?](docs/GETTING-PAID.md)**.
@@ -111,13 +112,20 @@ All of it is explained step by step in **[Where is my money?](docs/GETTING-PAID.
 | Arbitrum One | USDC, USDT (USDT0), ETH | an address per order |
 | OP Mainnet | USDC, USDT (USDT0), ETH | an address per order |
 | Ethereum | USDT, USDC, ETH | an address per order |
+| HyperEVM (Hyperliquid) | USDC, USDT (USDT0), HYPE | an address per order |
+| Monad | USDC, USDT (USDT0), MON | an address per order |
+| Arc | USDC | an address per order |
+| Robinhood Chain | ETH | an address per order |
 | Avalanche, Sonic, Celo, Linea, ZKsync Era, Scroll, Mantle, Unichain, World Chain, Gnosis | USDC / USDT / native coin | an address per order |
+| Solana | USDC, USDT, SOL | your address + a hidden reference (Solana Pay) or a memo |
 | Bitcoin | BTC (native SegWit, Taproot, nested SegWit, legacy) | an address per order |
 | Litecoin | LTC | an address per order |
+| Dogecoin | DOGE | an address per order |
+| Bitcoin Cash | BCH | an address per order |
+| Zcash (transparent `t1` addresses) | ZEC | an address per order |
 | TON | TON, USDT | your address + comment |
 
-Planned: Solana, XRP Ledger, Stellar, Algorand, Cosmos Hub, Noble, Dogecoin, Bitcoin Cash, Dash, Hedera, Cardano,
-Kaspa and Zcash (transparent).
+Planned: XRP Ledger, Stellar, Algorand, Cosmos Hub, Noble, Dash, Hedera, Cardano and Kaspa.
 
 <details>
 <summary>Coins per chain, contracts, and chains that are not supported</summary>
@@ -138,12 +146,18 @@ Kaspa and Zcash (transparent).
 Every EVM chain shares one key and the same address, the way MetaMask does. Stablecoins count as $1; other coins are
 priced when the order is made (Coinbase → CoinGecko → Binance) and the rate is locked into the order.
 
-Stablecoin contracts were checked on-chain on 2026-12-09 (symbol, decimals, supply) **and** against the issuer's own
-list (Circle, Tether, USDT0). Contracts that appear on no issuer list were left out: USDT on Linea, ZKsync and Scroll,
+Stablecoin contracts were checked on-chain on 2026-12-09 and 2026-12-10 (symbol, decimals, supply; Solana mints: owner
+program and decimals) **and** against the issuer's own list (Circle, Tether, USDT0). On Arc, USDC is also the gas
+coin. Robinhood Chain has no Circle or Tether stablecoin yet, so it takes ETH only. Contracts that appear on no issuer list were left out: USDT on Linea, ZKsync and Scroll,
 USDC on Scroll, Mantle and Gnosis, and the legacy bridged USDT on Optimism and Mantle (USDT0 is offered there
 instead). BNB Chain's USDT and USDC are Binance-issued (Binance-Peg), as in most exchanges' BEP20 withdrawals.
 
 Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](spec/SPEC.md#adding-a-chain).
+
+Data sources for the newer non-EVM chains: Solana uses public RPCs that rate-limit (set `WALLETGATE_SOLANA_API` to your
+own RPC, for example a free Helius or QuickNode key, for real traffic); Dogecoin and Bitcoin Cash use Bitcore,
+BlockCypher, dogechain.info, Haskoin and 3xpl; Zcash has a single free source, 3xpl's sandbox API, so set
+`WALLETGATE_ZEC_API` if you rely on it.
 
 Not supported, and why:
 
@@ -219,6 +233,9 @@ Verified:
 - The widget's QR codes decode back to the exact text with zxing-cpp (all 8 masks, up to 700 bytes).
 
 Not verified yet:
+- The chains added in 0.2 (HyperEVM, Monad, Arc, Robinhood Chain, Solana, Dogecoin, Bitcoin Cash, Zcash) were checked
+  live and read-only: chain ids, contracts, balance reads on every endpoint, Solana token-account derivation against
+  real accounts, and Solana amounts against real USDC transfers. None has received a real order payment yet.
 - No real payment has been received in tests. Matching is proven with recorded/mocked transactions; make a small
   real payment on each chain you enable before going live.
 - `walletgate-tools sweep --go` needs real funds and has only been run as a dry run; the RPC calls it uses were checked

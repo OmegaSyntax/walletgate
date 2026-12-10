@@ -24,6 +24,9 @@ final class Readers implements ChainReader
     public const TAG_CACHE_SECONDS = 15;
     public const RATE_LIMIT_PAUSE = 1.5;
     private const INTERNAL_TRANSFER = '0x178d4519';
+    public const SOLANA_TOKEN_PROGRAM = Solana::TOKEN_PROGRAM;
+    private const SOLANA_TX_CACHE = 5000;
+    private array $solanaTxs = [];
 
     private array $cache = [];
     private $sleep;
@@ -48,9 +51,11 @@ final class Readers implements ChainReader
         return $memo !== null && $memo !== '' && preg_replace('/[^0-9]/', '', (string) $comment) === $memo;
     }
 
-    public function read(array $chain, array $coin, string $address, ?string $memo = null, int $since = 0): Seen
+    public function read(array $chain, array $coin, string $address, ?string $memo = null, int $since = 0, ?string $reference = null): Seen
     {
         return match ($chain['reader']) {
+            'explorer' => $this->explorer($chain, $coin, $address),
+            'solana' => $this->solana($chain, $coin, $address, $memo, $since, $reference),
             'esplora' => $this->esplora($chain, $address),
             'evm' => $this->evm($chain, $coin, $address),
             'tron' => $this->tron($chain, $coin, $address),
@@ -100,9 +105,9 @@ final class Readers implements ChainReader
         return [];
     }
 
-    private function cached(string $key, callable $load): mixed
+    private function cached(string $key, callable $load, int $seconds = self::TAG_CACHE_SECONDS): mixed
     {
-        if (isset($this->cache[$key]) && $this->now() - $this->cache[$key][0] < self::TAG_CACHE_SECONDS) {
+        if (isset($this->cache[$key]) && $this->now() - $this->cache[$key][0] < $seconds) {
             return $this->cache[$key][1];
         }
         $value = $load();
@@ -137,6 +142,157 @@ final class Readers implements ChainReader
             }
             return $seen;
         });
+    }
+
+    private function explorer(array $chain, array $coin, string $address): Seen
+    {
+        $prefix = Chains::families()[$chain['family']]['cashaddr'] ?? null;
+        return $this->each($chain, function (string $endpoint) use ($chain, $coin, $address, $prefix): Seen {
+            if (!preg_match('#^([a-z0-9]+):(https?://.+)$#', $endpoint, $found)) {
+                throw new ChainError("write {$chain['id']} endpoints as <kind>:<url>, e.g. 3xpl:https://sandbox-api.3xpl.com/zcash");
+            }
+            [$kind, $base] = [$found[1], rtrim($found[2], '/')];
+            $pending = '0';
+            switch ($kind) {
+                case 'bitcore':
+                    $data = ($this->json)("$base/address/$address/balance");
+                    [$confirmed, $pending] = [(string) $data['confirmed'], (string) $data['unconfirmed']];
+                    break;
+                case 'blockcypher':
+                    $data = ($this->json)("$base/addrs/$address/balance");
+                    [$confirmed, $pending] = [(string) $data['balance'], (string) $data['unconfirmed_balance']];
+                    break;
+                case 'dogechain':
+                    $data = ($this->json)("$base/address/balance/$address");
+                    if (empty($data['success'])) {
+                        throw new ChainError('dogechain: ' . json_encode($data));
+                    }
+                    [$confirmed, $pending] = [self::decimalUnits($data['confirmed'], $coin['decimals']), self::decimalUnits($data['unconfirmed'], $coin['decimals'])];
+                    break;
+                case 'haskoin':
+                    $data = ($this->json)("$base/address/" . ($prefix ? "$prefix:" : '') . "$address/balance");
+                    [$confirmed, $pending] = [(string) $data['confirmed'], (string) $data['unconfirmed']];
+                    break;
+                case '3xpl':
+                    $data = ($this->json)("$base/address/$address?data=balances");
+                    $confirmed = '0';
+                    foreach ((array) ($data['data']['balances'] ?? []) as $module) {
+                        foreach ((array) $module as $item) {
+                            $confirmed = M::str(M::add(M::of($confirmed), M::of((string) ($item['balance'] ?? '0'))));
+                        }
+                    }
+                    break;
+                default:
+                    throw new ChainError("unknown explorer kind \"$kind\", use bitcore, blockcypher, dogechain, haskoin or 3xpl");
+            }
+            $total = Amounts::cmp($pending, '0') > 0 ? M::str(M::add(M::of($confirmed), M::of($pending))) : $confirmed;
+            return new Seen($total, $confirmed);
+        });
+    }
+
+    private static function decimalUnits(mixed $text, int $decimals): string
+    {
+        $value = trim((string) $text);
+        $negative = str_starts_with($value, '-');
+        [$whole, $fraction] = array_pad(explode('.', ltrim($value, '-+'), 2), 2, '');
+        $units = ltrim(($whole === '' ? '0' : $whole) . substr(str_pad($fraction, $decimals, '0'), 0, $decimals), '0');
+        $units = $units === '' ? '0' : $units;
+        return $negative && $units !== '0' ? "-$units" : $units;
+    }
+
+    private function solana(array $chain, array $coin, string $address, ?string $memo, int $since, ?string $reference): Seen
+    {
+        $account = $coin['contract'] !== '' ? Solana::tokenAccount($address, $coin['contract']) : $address;
+        $signatures = $this->cached("sol-sigs:$account", fn () => $this->each($chain, fn (string $url) => $this->rpc($url, 'getSignaturesForAddress', [$account, ['limit' => 100, 'commitment' => 'confirmed']])));
+        $total = '0';
+        $confirmed = '0';
+        $txids = [];
+        foreach ($signatures as $item) {
+            $signature = $item['signature'];
+            $when = $item['blockTime'] ?? null;
+            if (in_array($signature, $txids, true) || ($item['err'] ?? null) !== null || ($when !== null && $when < $since - 300)) {
+                continue;
+            }
+            $tx = $this->solanaTx($chain, $signature);
+            if (!$tx || ($tx['meta']['err'] ?? null) !== null || !self::solanaMatches($tx, $reference, $memo)) {
+                continue;
+            }
+            $value = self::solanaReceived($tx, $address, $coin);
+            if (Amounts::cmp($value, '0') <= 0) {
+                continue;
+            }
+            $total = M::str(M::add(M::of($total), M::of($value)));
+            if (($item['confirmationStatus'] ?? '') === 'finalized') {
+                $confirmed = M::str(M::add(M::of($confirmed), M::of($value)));
+            }
+            $txids[] = $signature;
+        }
+        return new Seen($total, $confirmed, $txids);
+    }
+
+    private function solanaTx(array $chain, string $signature): ?array
+    {
+        if (array_key_exists($signature, $this->solanaTxs)) {
+            return $this->solanaTxs[$signature];
+        }
+        $tx = $this->each($chain, fn (string $url) => $this->rpc($url, 'getTransaction', [$signature, ['encoding' => 'jsonParsed', 'maxSupportedTransactionVersion' => 1, 'commitment' => 'confirmed']]));
+        if ($tx) {
+            if (count($this->solanaTxs) >= self::SOLANA_TX_CACHE) {
+                array_shift($this->solanaTxs);
+            }
+            $this->solanaTxs[$signature] = $tx;
+        }
+        return $tx ?: null;
+    }
+
+    private static function solanaKeys(array $tx): array
+    {
+        return array_map(fn ($k) => is_array($k) ? ($k['pubkey'] ?? '') : (string) $k, $tx['transaction']['message']['accountKeys'] ?? []);
+    }
+
+    public static function solanaMatches(array $tx, ?string $reference, ?string $memo): bool
+    {
+        if ($reference && in_array($reference, self::solanaKeys($tx), true)) {
+            return true;
+        }
+        if (!$memo) {
+            return false;
+        }
+        $instructions = $tx['transaction']['message']['instructions'] ?? [];
+        foreach ($tx['meta']['innerInstructions'] ?? [] as $group) {
+            $instructions = array_merge($instructions, $group['instructions'] ?? []);
+        }
+        foreach ($instructions as $instruction) {
+            $parsed = $instruction['parsed'] ?? null;
+            if (($instruction['program'] ?? '') === 'spl-memo' && is_string($parsed) && self::memoMatches($parsed, $memo)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static function solanaReceived(array $tx, string $owner, array $coin): string
+    {
+        $meta = $tx['meta'] ?? [];
+        if ($coin['contract'] === '') {
+            $i = array_search($owner, self::solanaKeys($tx), true);
+            return $i === false ? '0' : M::str(M::sub(M::of((string) $meta['postBalances'][$i]), M::of((string) $meta['preBalances'][$i])));
+        }
+        $balances = function (string $name) use ($meta, $coin, $owner): array {
+            $out = [];
+            foreach ($meta[$name] ?? [] as $b) {
+                if (($b['mint'] ?? '') === $coin['contract'] && ($b['owner'] ?? '') === $owner && ($b['programId'] ?? self::SOLANA_TOKEN_PROGRAM) === self::SOLANA_TOKEN_PROGRAM) {
+                    $out[$b['accountIndex']] = (string) ($b['uiTokenAmount']['amount'] ?? '0');
+                }
+            }
+            return $out;
+        };
+        $before = $balances('preTokenBalances');
+        $total = M::of(0);
+        foreach ($balances('postTokenBalances') as $i => $amount) {
+            $total = M::add($total, M::sub(M::of($amount), M::of($before[$i] ?? '0')));
+        }
+        return M::str($total);
     }
 
     private function rpc(string $url, string $method, array $params): mixed

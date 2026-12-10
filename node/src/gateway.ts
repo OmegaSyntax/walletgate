@@ -2,7 +2,8 @@ import { randomBytes, randomInt } from "node:crypto";
 import * as amounts from "./amounts";
 import { Chain, CHAINS, Coin, COINS, DEFAULT_ORDER, FAMILIES, memoKindOf, modelOf } from "./chains";
 import { ChainError, ConfigError, LimitError, OrderError, PriceError, WalletgateError, TagTaken } from "./errors";
-import { Account, AccountKey, ensureSelftest, TonAddress } from "./keys";
+import { b58encode } from "./crypto";
+import { Account, AccountKey, ensureSelftest, SolanaAddress, TonAddress } from "./keys";
 import { PriceSource, Rates } from "./rates";
 import { Logger, Readers, Seen } from "./readers";
 import {
@@ -39,7 +40,7 @@ export interface OrderView extends Order {
 export type Handler = (order: OrderView) => unknown | Promise<unknown>;
 
 export interface ChainReader {
-  read(chain: Chain, coin: Coin, address: string, memo?: string | null, since?: number): Promise<Seen>;
+  read(chain: Chain, coin: Coin, address: string, memo?: string | null, since?: number, reference?: string | null): Promise<Seen>;
 }
 
 export interface GatewayConfig {
@@ -113,7 +114,7 @@ export class Gateway {
         continue;
       }
       try {
-        this.accounts[family] = new TonAddress(text);
+        this.accounts[family] = FAMILIES[family].kind === "solana" ? new SolanaAddress(text) : new TonAddress(text);
       } catch (e) {
         errors.push(`${FAMILIES[family].env}: ${(e as Error).message}`);
       }
@@ -267,6 +268,7 @@ export class Gateway {
     for (let attempt = 0; attempt < 20; attempt++) {
       order.id = randomBytes(12).toString("hex");
       if (modelOf(chain) === "B") order.memo = String(10_000_000 + randomInt(90_000_000));
+      if (chain.family === "solana") order.reference = b58encode(randomBytes(32));
       try {
         await this.store.insert(order);
         return this.view(order);
@@ -411,7 +413,9 @@ export class Gateway {
     if (LAPSED.includes(order.status) && order.expires_at <= now - LATE_WINDOW) return;
     const coin = COINS[order.coin];
     const chain = this.allChains[coin.chain];
-    const seen = await this.readers.read(chain, coin, order.address, order.memo, order.created_at);
+    const seen = order.reference
+      ? await this.readers.read(chain, coin, order.address, order.memo, order.created_at, order.reference)
+      : await this.readers.read(chain, coin, order.address, order.memo, order.created_at);
     await this.apply(order, coin, seen, now);
   }
 
@@ -501,6 +505,7 @@ export class Gateway {
     const received = BigInt(order.received || "0");
     const values: Record<string, string> = {
       address: order.address, amount: order.amount, units: order.units, memo: encodeURIComponent(order.memo ?? ""), contract: coin.contract ?? "",
+      reference: order.reference ?? "",
     };
     const fill = (template: string) => template.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
     const link = coin.link || chain.link;
