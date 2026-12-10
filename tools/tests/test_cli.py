@@ -108,8 +108,10 @@ def test_bad_seed_file_is_refused(tmp_path):
 def test_setup_detects_used_address_types_without_asking(seed, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda prompt="": pytest.fail("setup asked a question"))
     monkeypatch.setattr(cli.time, "sleep", lambda s: None)
-    taproot = cli.Wallet(cli.Bip39SeedGenerator(MNEMONIC).Generate(""), "btc", "p2tr").address(3)
-    monkeypatch.setattr(cli, "esplora_activity", lambda family, addresses: 4 if taproot in addresses else (None if family == "ltc" else 0))
+    words = cli.Bip39SeedGenerator(MNEMONIC).Generate("")
+    taproot = cli.Wallet(words, "btc", "p2tr").address(3)
+    legacy_ltc = cli.Wallet(words, "ltc", "p2pkh").address(0)
+    monkeypatch.setattr(cli, "esplora_activity", lambda family, addresses: 4 if taproot in addresses else (2 if legacy_ltc in addresses else 0))
     seen = []
 
     def ton(address):
@@ -121,17 +123,32 @@ def test_setup_detects_used_address_types_without_asking(seed, monkeypatch, caps
     out = capsys.readouterr().out
     assert "Bitcoin: your wallet has used Taproot (4 transactions). Using Taproot." in out
     assert "WALLETGATE_BTC_KEY=p2tr:xpub" in out
-    assert "Litecoin: couldn't reach a Litecoin explorer" in out and "WALLETGATE_LTC_KEY=p2wpkh:zpub" in out
+    assert "Litecoin: your wallet has used Legacy (2 transactions). Using Legacy." in out and "WALLETGATE_LTC_KEY=p2pkh:xpub" in out
     assert "TON: found your V4 wallet in use." in out and f"WALLETGATE_TON_ADDRESS={seen[1]}" in out
     assert "WALLETGATE_SOLANA_ADDRESS=HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk" in out
 
 
-def test_setup_defaults_when_nothing_was_used(seed, monkeypatch, capsys):
-    monkeypatch.setattr("builtins.input", lambda prompt="": pytest.fail("setup asked a question"))
+def test_setup_asks_for_the_app_address_when_nothing_was_used(seed, monkeypatch, capsys):
+    feed(monkeypatch, "2", "1", "1")
     monkeypatch.setattr(cli.time, "sleep", lambda s: None)
     monkeypatch.setattr(cli, "esplora_activity", lambda family, addresses: 0)
     monkeypatch.setattr(cli, "ton_activity", lambda address: (False, False, 0))
     cli.main(["setup"])
     out = capsys.readouterr().out
-    assert "WALLETGATE_BTC_KEY=p2wpkh:zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs" in out
-    assert "TON: no TON wallet on these words has been used yet, so using the W5 wallet." in out
+    assert "Bitcoin: these words have no Bitcoin payments yet, so the blockchain can't tell" in out
+    assert "Bitcoin: which of these is the Bitcoin address in your wallet app?" in out
+    assert "WALLETGATE_BTC_KEY=p2tr:xpub" in out
+    assert "WALLETGATE_LTC_KEY=p2wpkh:zpub" in out
+    assert "TON: no TON wallet on these words has been used yet" in out
+
+
+def test_setup_skips_a_coin_on_zero(seed, monkeypatch, capsys):
+    feed(monkeypatch, "0", "0", "0")
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setattr(cli, "esplora_activity", lambda family, addresses: None)
+    monkeypatch.setattr(cli, "ton_activity", lambda address: None)
+    cli.main(["setup"])
+    out = capsys.readouterr().out
+    assert "couldn't reach a Bitcoin explorer" in out
+    assert "WALLETGATE_BTC_KEY" not in out and "WALLETGATE_LTC_KEY" not in out and "WALLETGATE_TON_ADDRESS" not in out
+    assert "WALLETGATE_EVM_KEY=" in out

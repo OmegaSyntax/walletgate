@@ -94,7 +94,8 @@ walletgate-tools setup
    your wallet.
 2. It finds the rest by itself. It checks the blockchains to see which Bitcoin and Litecoin address type (Native
    SegWit `bc1q…`, Taproot `bc1p…`, Nested SegWit `3…`, Legacy `1…`) and which TON wallet (W5 or V4) your words
-   have already used, and picks that one. Words that were never used get the defaults most wallet apps use. EVM
+   have already used, and picks that one. If a coin has no payments yet, the blockchain can't tell, so it shows that
+   coin's addresses and you type the number of the one your app shows (or paste your app's address). EVM
    chains, TRON, Dogecoin, Bitcoin Cash, Zcash and Solana have one standard address each, so there is nothing to
    pick. Every EVM chain uses the same key and the same address as MetaMask/Trust Wallet account 1.
 3. **Compare the table it prints with your wallet app.** If one coin shows a different address in your app (a

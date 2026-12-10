@@ -183,23 +183,29 @@ def setup_utxo(seed, family, name):
             return None
         if isinstance(answer, int):
             return options[answer - 1]
-        if answer.startswith("ltcmweb"):
-            print("That is a private MWEB address, which can't be watched. Paste your app's normal Litecoin address.")
-            continue
-        print("Searching your wallet for it...")
-        found = find_address(seed, family, answer)
-        if not found:
-            print(f"Not found in these words. Check you copied the {name} address of this same wallet, or type 0 to skip it.")
-            continue
-        kind, path, chain, index, setting = found
-        if chain:
-            print("That is a change address, not a receive address. Paste the address from the app's Receive screen.")
-            continue
-        print(f"Found it: {hd.TYPE_NAMES[kind]} address #{index} of {path}.")
-        if index:
-            print(f"Your app shows address #{index} because it moves on after each payment. That's fine: the")
-            print("self-check shows #0, the first one, which your app showed before it moved on.")
-        return FoundWallet(family, kind, setting)
+        found = match_pasted(seed, family, name, answer)
+        if found:
+            return found
+
+
+def match_pasted(seed, family, name, answer):
+    if answer.startswith("ltcmweb"):
+        print("That is a private MWEB address, which can't be watched. Paste your app's normal Litecoin address.")
+        return None
+    print("Searching your wallet for it...")
+    found = find_address(seed, family, answer)
+    if not found:
+        print(f"Not found in these words. Check you copied the {name} address of this same wallet, or type 0 to skip it.")
+        return None
+    kind, path, chain, index, setting = found
+    if chain:
+        print("That is a change address, not a receive address. Paste the address from the app's Receive screen.")
+        return None
+    print(f"Found it: {hd.TYPE_NAMES[kind]} address #{index} of {path}.")
+    if index:
+        print(f"Your app shows address #{index} because it moves on after each payment. That's fine: the")
+        print("self-check shows #0, the first one, which your app showed before it moved on.")
+    return FoundWallet(family, kind, setting)
 
 
 def setup_ton(seed):
@@ -258,12 +264,12 @@ def detect_utxo(seed, family, name):
     counts = [esplora_activity(family, [w.address(i) for i in range(DETECT_INDEXES)]) for w in options]
     default = options[0]
     if all(n is None for n in counts):
-        print(f"{name}: couldn't reach a {name} explorer, so using {hd.TYPE_NAMES[default.kind]}, the usual default.")
-        return default
+        print(f"\n{name}: couldn't reach a {name} explorer to see which address type your app uses.")
+        return setup_utxo(seed, family, name)
     best = max(range(len(options)), key=lambda i: counts[i] or 0)
     if not counts[best]:
-        print(f"{name}: these words have no {name} payments yet, so using {hd.TYPE_NAMES[default.kind]}, the default in most wallets.")
-        return default
+        print(f"\n{name}: these words have no {name} payments yet, so the blockchain can't tell which address your app shows.")
+        return setup_utxo(seed, family, name)
     used = ", ".join(f"{hd.TYPE_NAMES[w.kind]} ({n} transactions)" for w, n in zip(options, counts) if n)
     print(f"{name}: your wallet has used {used}. Using {hd.TYPE_NAMES[options[best].kind]}.")
     return options[best]
@@ -289,8 +295,8 @@ def detect_ton(seed):
         time.sleep(1.1)
     best = max(range(len(options)), key=lambda i: states[i])
     if not any(states[best]):
-        print(f"TON: no TON wallet on these words has been used yet, so using the {options[0][1]} wallet.")
-        return options[0][0]
+        print("\nTON: no TON wallet on these words has been used yet, so the blockchain can't tell which one your app shows.")
+        return setup_ton(seed)
     print(f"TON: found your {options[best][1]} wallet in use.")
     return options[best][0]
 
@@ -307,7 +313,7 @@ def cmd_setup(args):
         wallets = [w for w in (setup_utxo(seed, "btc", "Bitcoin"), setup_utxo(seed, "ltc", "Litecoin")) if w]
     else:
         print("\nChecking the blockchains to see which address types these words already use...")
-        wallets = [detect_utxo(seed, "btc", "Bitcoin"), detect_utxo(seed, "ltc", "Litecoin")]
+        wallets = [w for w in (detect_utxo(seed, "btc", "Bitcoin"), detect_utxo(seed, "ltc", "Litecoin")) if w]
     wallets += [Wallet(seed, family) for family in ("doge", "bch", "zec", "evm", "tron")]
     evm_chains = ", ".join(ch.name for ch in CHAINS.values() if ch.family == "evm")
     print(f"\nEVM chains need nothing to choose: {evm_chains}")

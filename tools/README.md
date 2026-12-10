@@ -8,8 +8,9 @@ pip install walletgate-tools
 ```
 
 - `walletgate-tools setup` turns your 12 or 24 words into the **public** keys and addresses the server needs, and
-  prints a ready `.env` block. It checks the blockchains to find which address types your wallet already uses, so
-  it asks nothing; `setup --ask` lets you choose or paste an address instead. Nothing secret goes to the server.
+  prints a ready `.env` block. It checks the blockchains to find which address types your wallet already uses; for a
+  coin with no payments yet it shows the addresses and you pick the one your app shows (or paste it). `setup --ask`
+  always lets you choose. Nothing secret goes to the server.
 - `walletgate-tools sweep <chain>` moves money from paid order addresses into your main address (index 0) on EVM
   chains and TRON. It is a dry run unless you add `--go`.
 - `walletgate-tools keys btc|ltc|doge|bch|zec|evm|tron INDEX ...` prints the private keys of single order addresses,
