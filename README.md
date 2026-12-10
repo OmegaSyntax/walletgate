@@ -1,28 +1,37 @@
 # walletgate
 
-Self-custody crypto payments that live **inside** your bot or website. There is no payment server, no gateway
-account, no daemon and no Docker stack. The money goes straight from the customer to **your own wallet**.
+Accept crypto payments in your bot or website, paid into **your own wallet**. No payment company, no sign-up, no
+server to run. Libraries for **Python**, **Node.js** and **PHP**. MIT licensed.
 
-- Each order gets a fresh address from your wallet's **public** key (xpub), or your wallet address plus a memo
-  on chains where that is the only way.
-- walletgate reads public blockchain data through keyless public endpoints (or your own node) and tells your code when
-  an order is paid.
-- The server never holds a private key. It can make addresses, never spend.
+- Your server only gets your wallet's **public** key. It can make payment addresses but can never spend.
+- walletgate reads the public blockchain and calls your code when an order is paid.
+- 20 chains: USDT and USDC on TRON, BNB Chain, Polygon, Base, Arbitrum, Ethereum and more, plus Bitcoin, Litecoin and
+  TON.
 
-One behaviour, three native libraries: **Python** (`pip install walletgate`), **Node.js / TypeScript**
-(`npm install walletgate`) and **PHP 8.1+** (`composer require walletgate/walletgate`, works on cheap shared hosting with only
-`bcmath`). There is also a checkout widget, an owner CLI for setup and sweeping, and examples for aiogram, FastAPI,
-Flask, Express, Next.js, plain PHP, Laravel and WooCommerce. MIT licensed.
+> **Read [Where is my money?](docs/GETTING-PAID.md) before your first payment.** On most chains each order gets its own
+> address from your wallet, so a payment does not show up on the first address of your wallet app until you move it.
 
-> Status: **0.1, tier 1 chains.** All three libraries pass the same test vectors and life-cycle scenarios. See
-> [What is verified](#what-is-verified-and-what-isnt) before taking real money.
+## Quick start
 
-## 5-minute quick start
+**1. Get your public keys.** On your own computer, never the server (needs Python 3.10+):
 
-1. On your own computer (not the server): `pip install walletgate-tools`, then `walletgate-tools setup`. Type your wallet's
-   recovery phrase; it prints public settings such as `WALLETGATE_EVM_KEY=xpub…` and the first address of each coin.
-2. Put those lines in your server's environment.
-3. In your app:
+```
+pip install walletgate-tools
+walletgate-tools setup
+```
+
+Type your wallet's recovery phrase when it asks. It prints lines like `WALLETGATE_EVM_KEY=xpub…`. These are public
+keys: put them in your server's environment (`.env`).
+
+**2. Install the library** in your app:
+
+```
+pip install walletgate                    # Python
+npm install walletgate                    # Node.js
+composer require walletgate/walletgate    # PHP
+```
+
+**3. Create an order and deliver when it is paid:**
 
 ```python
 from walletgate import Gateway
@@ -33,58 +42,98 @@ gateway = Gateway.from_env()
 def deliver(order):
     print("paid:", order["ref"])
 
-order = gateway.create_order(usd=4, coin="usdttrc", ref="user42:plan-month", customer_id="42")
-print(f"Send {order['amount']} {order['symbol']} on {order['chain_name']} to {order['address']}")
+order = gateway.create_order(usd=5, coin="usdttrc", ref="user42")
+print("Send", order["amount"], order["symbol"], "to", order["address"])
+
 gateway.start()
 ```
 
+<details>
+<summary>Node.js</summary>
+
 ```js
 const { Gateway } = require("walletgate");
+
 const gateway = Gateway.fromEnv();
 gateway.onPaid(async (order) => console.log("paid:", order.ref));
-const order = await gateway.createOrder({ usd: 4, coin: "usdttrc", ref: "user42:plan-month", customerId: "42" });
+
+const order = await gateway.createOrder({ usd: 5, coin: "usdttrc", ref: "user42" });
+console.log("Send", order.amount, order.symbol, "to", order.address);
+
 gateway.start();
 ```
+
+</details>
+
+<details>
+<summary>PHP</summary>
 
 ```php
 $gateway = Walletgate\Gateway::fromEnv();
 $gateway->onPaid(fn (array $order) => deliver($order['ref']));
-$order = $gateway->createOrder(usd: 4, coin: 'usdttrc', ref: 'user42:plan-month', customerId: '42');
-// status endpoint: $gateway->checkOrder($id); cron: php vendor/bin/walletgate-check walletgate.php
+
+$order = $gateway->createOrder(usd: 5, coin: 'usdttrc', ref: 'user42');
+echo "Send {$order['amount']} {$order['symbol']} to {$order['address']}";
 ```
 
-4. Run `self_check()` and compare each address with the first address in your wallet app. Then make a $1 test payment
-   on each chain you turn on.
+PHP has no background process: your payment page calls `$gateway->checkOrder($id)`, and a cron job runs
+`php vendor/bin/walletgate-check walletgate.php` every minute.
 
-The full merchant guide, written for shop and bot owners: **[docs/SETUP.md](docs/SETUP.md)**.
+</details>
+
+**4. Test with $1.** Run `gateway.self_check()`: every address it shows must be the first address of that coin in your
+wallet app. Then pay $1 to a test order and find the money with [Where is my money?](docs/GETTING-PAID.md).
+
+Next: the step-by-step guide for shop and bot owners, **[docs/SETUP.md](docs/SETUP.md)**, and ready-made examples for
+[aiogram](docs/frameworks/aiogram.md), [FastAPI](docs/frameworks/fastapi.md), [Flask](docs/frameworks/flask.md),
+[Express](docs/frameworks/express.md), [Next.js](docs/frameworks/nextjs.md), [plain PHP](docs/frameworks/php.md),
+[Laravel](docs/frameworks/laravel.md), [WordPress / WooCommerce](docs/frameworks/wordpress.md) and the
+[checkout widget](docs/frameworks/widget.md).
+
+## Where the money lands
+
+| chains | where the money lands | what you do |
+|---|---|---|
+| TON | your main address (the customer adds a comment) | nothing |
+| Bitcoin, Litecoin | a fresh address per order | restore your phrase in Electrum or Sparrow, raise the gap limit: everything shows as one balance |
+| TRON, BNB Chain and the other EVM chains | a fresh address per order | move it to your main address with `walletgate-tools sweep`, or with a wallet that pays fees in USDT |
+
+All of it is explained step by step in **[Where is my money?](docs/GETTING-PAID.md)**.
 
 ## Chains
 
-| tier | chain | coins | model |
-|---|---|---|---|
-| 1 | TRON | USDT, TRX | address per order |
-| 1 | BNB Smart Chain | USDT, USDC, BNB | address per order |
-| 1 | Polygon | USDT (USDT0), USDC, POL | address per order |
-| 1 | Base | USDC, ETH | address per order |
-| 1 | Arbitrum One | USDC, USDT (USDT0), ETH | address per order |
-| 1 | OP Mainnet | USDC, USDT (USDT0), ETH | address per order |
-| 1 | Avalanche C-Chain | USDC, USDT, AVAX | address per order |
-| 1 | Sonic | USDC, S | address per order |
-| 1 | Celo | USDC, USDT, CELO | address per order |
-| 1 | Linea | USDC, ETH | address per order |
-| 1 | ZKsync Era | USDC, ETH | address per order |
-| 1 | Scroll | ETH | address per order |
-| 1 | Mantle | USDT (USDT0), MNT | address per order |
-| 1 | Unichain | USDC, USDT (USDT0), ETH | address per order |
-| 1 | World Chain | USDC, ETH | address per order |
-| 1 | Gnosis | xDAI | address per order |
-| 1 | Ethereum | USDT, USDC, ETH | address per order |
-| 1 | Litecoin | LTC | address per order |
-| 1 | Bitcoin | BTC (native SegWit, Taproot, nested SegWit, legacy) | address per order |
-| 1 | TON | TON, USDT | your address + memo |
-| 2 (planned) | Solana, XRP Ledger, Stellar, Algorand | SOL/XRP/XLM/ALGO, USDC, USDT, RLUSD | your address + memo/tag |
-| 2 (planned) | Cosmos Hub, Noble, Dogecoin, Bitcoin Cash, Dash | ATOM, USDC, DOGE, BCH, DASH | address per order |
-| 3 (planned) | Hedera, Cardano, Kaspa, Zcash (transparent) | HBAR, USDC, ADA, KAS, ZEC | mixed |
+| chain | coins | customers pay to |
+|---|---|---|
+| TRON | USDT, TRX | an address per order |
+| BNB Smart Chain | USDT, USDC, BNB | an address per order |
+| Polygon | USDT (USDT0), USDC, POL | an address per order |
+| Base | USDC, ETH | an address per order |
+| Arbitrum One | USDC, USDT (USDT0), ETH | an address per order |
+| OP Mainnet | USDC, USDT (USDT0), ETH | an address per order |
+| Ethereum | USDT, USDC, ETH | an address per order |
+| Avalanche, Sonic, Celo, Linea, ZKsync Era, Scroll, Mantle, Unichain, World Chain, Gnosis | USDC / USDT / native coin | an address per order |
+| Bitcoin | BTC (native SegWit, Taproot, nested SegWit, legacy) | an address per order |
+| Litecoin | LTC | an address per order |
+| TON | TON, USDT | your address + comment |
+
+Planned: Solana, XRP Ledger, Stellar, Algorand, Cosmos Hub, Noble, Dogecoin, Bitcoin Cash, Dash, Hedera, Cardano,
+Kaspa and Zcash (transparent).
+
+<details>
+<summary>Coins per chain, contracts, and chains that are not supported</summary>
+
+| chain | coins |
+|---|---|
+| Avalanche C-Chain | USDC, USDT, AVAX |
+| Sonic | USDC, S |
+| Celo | USDC, USDT, CELO |
+| Linea | USDC, ETH |
+| ZKsync Era | USDC, ETH |
+| Scroll | ETH |
+| Mantle | USDT (USDT0), MNT |
+| Unichain | USDC, USDT (USDT0), ETH |
+| World Chain | USDC, ETH |
+| Gnosis | xDAI |
 
 Every EVM chain shares one key and the same address, the way MetaMask does. Stablecoins count as $1; other coins are
 priced when the order is made (Coinbase → CoinGecko → Binance) and the rate is locked into the order.
@@ -96,7 +145,7 @@ instead). BNB Chain's USDT and USDC are Binance-issued (Binance-Peg), as in most
 
 Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](spec/SPEC.md#adding-a-chain).
 
-### Not supported, and why
+Not supported, and why:
 
 | chain | why |
 |---|---|
@@ -104,6 +153,8 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
 | Sui, Aptos, NEAR, Polkadot/Kusama Asset Hub | ed25519/sr25519 keys with no usable public child derivation in wallets and no memo that wallets let payers fill in, so orders can't be told apart; Asset Hub also rejects transfers below the existential deposit to new accounts |
 | Bitcoin Lightning | invoices need a running node or an LSP account |
 | Injective, Evmos and other coin-type-60 Cosmos chains | different key scheme; possible later via the EVM address, not in the cosmos family |
+
+</details>
 
 ## How it runs without a server
 
@@ -129,16 +180,6 @@ Adding another EVM chain is a `spec/chains.json` entry only; see [spec/SPEC.md](
   read from your own canonical jetton wallet only after its code hash matches the official master's.
 - Every user-supplied value (coin, amount, order id, customer id) is validated.
 
-## Getting the money
-
-- TON: payments land in your wallet.
-- BTC / LTC: restore the same words in Sparrow/Electrum (BIP39, same address type) and raise the **gap limit** to a few
-  hundred, because unpaid orders leave unused addresses.
-- EVM chains and TRON: `walletgate-tools sweep <chain>` collects paid orders into your main address (index 0); dry run
-  unless `--go`. Keep a little gas coin on the main address. L2 sweeps cost cents (the tool adds the L1 data fee on
-  OP-stack chains and Scroll); Ethereum costs dollars; **a TRON USDT sweep burns about 7–14 TRX per address**, so let
-  small TRON payments add up or offer cheaper chains for small prices.
-
 ## Repository
 
 ```
@@ -149,7 +190,7 @@ php/       Composer package `walletgate/walletgate` (PHP 8.1+, gmp or bcmath; co
 widget/    dependency-free checkout widget with QR code
 tools/     owner CLI `walletgate-tools` (setup, keys, sweep)
 examples/  aiogram, FastAPI, Flask, Express, Next.js, plain PHP, Laravel, WooCommerce
-docs/      SETUP.md, TROUBLESHOOTING.md, RELEASING.md, one page per framework
+docs/      SETUP.md, GETTING-PAID.md, TROUBLESHOOTING.md, RELEASING.md, one page per framework
 ```
 
 Tests:

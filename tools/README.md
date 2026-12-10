@@ -16,3 +16,5 @@ pip install walletgate-tools
 
 Run `walletgate-tools <command> --help` for every option. The full guide is
 [docs/SETUP.md](https://github.com/OmegaSyntax/walletgate/blob/main/docs/SETUP.md).
+
+If a customer paid and your wallet shows nothing, see [Where is my money?](https://github.com/OmegaSyntax/walletgate/blob/main/docs/GETTING-PAID.md).

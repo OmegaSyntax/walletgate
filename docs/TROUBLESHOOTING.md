@@ -1,5 +1,9 @@
 # Troubleshooting
 
+**A customer paid, but my wallet app shows nothing.**
+The money is on that order's own address, not on the first address your app shows. It belongs to your recovery
+phrase and is safe. [Where is my money?](GETTING-PAID.md) shows how to see it and move it to your main address.
+
 **The self-check addresses don't match my wallet app.**
 The key is for a different address type, account or passphrase. Run `walletgate-tools setup` again and paste the
 address your app shows on its Receive screen; the tool searches for it and prints the right key. If your app moved on

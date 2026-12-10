@@ -5,8 +5,9 @@ in order; every command can be copied as it is.
 
 How it works in one paragraph: the customer picks a coin and gets **an address from your own wallet** (or your
 wallet address plus a short memo) and the exact amount. Your app reads the public blockchain, and once the payment has
-enough confirmations it tells your code, which delivers the order. The money goes straight to your wallet. Your server
-only ever holds *public* keys: it can make addresses but can never spend.
+enough confirmations it tells your code, which delivers the order. The money goes to addresses of your own wallet
+(see [Where is my money?](GETTING-PAID.md)). Your server only ever holds *public* keys: it can make addresses but can
+never spend.
 
 ## 1. What you need
 
@@ -186,25 +187,24 @@ lookup and the used-address check). Answer the tap or show "Preparing your payme
 2. If one doesn't match, **don't take payments on that chain** until it does (wrong address type, wrong account, or a
    passphrase you forgot). Run setup again and paste the address from your app.
 3. Make one small real payment on each chain you enable (for example $1 of USDT on TRON) and watch the order go
-   `waiting → confirming → paid`.
+   `waiting → confirming → paid`. Then find that dollar with [Where is my money?](GETTING-PAID.md), so you know how
+   to collect real payments later.
 
 ## 9. Getting the money
 
-Each order on an address-per-order chain has its own address (wallet index 1, 2, 3, …; index 0 is your main address).
+On every chain except TON, each order has its own address (wallet index 1, 2, 3, …; index 0 is your main address).
+Your wallet app shows only the main address, so **a paid order does not show up in the app by itself**. The money is
+safe: the order addresses belong to your recovery phrase.
 
 - **TON**: nothing to do, payments land in your wallet.
-- **Bitcoin and Litecoin**: restore the same words in Sparrow or Electrum (BTC) / Electrum-LTC (LTC), choosing BIP39
-  and the same address type as in setup, then raise the gap limit to a few hundred (Electrum: Console,
-  `wallet.change_gap_limit(500)`; Sparrow: Settings > Gap limit). Unpaid orders leave unused addresses, and the gap
-  limit makes the app look past them. All payments then show as one balance. `walletgate-tools keys btc 5 --type p2wpkh`
-  prints a single address's key if you prefer Electrum's sweep.
-- **EVM chains and TRON**: `walletgate-tools sweep <chain>` shows what it would collect into your main address, for
-  example `walletgate-tools sweep bsc --store sqlite:///path/walletgate.db`, or `--from paid.json` with the output of
-  `gateway.export_paid("bsc")` saved as JSON. Add `--go` to send. Keep a little of the chain's own coin on the main
-  address for gas (BNB on BSC, POL on Polygon, ETH on Base/Arbitrum/Optimism/Ethereum, TRX on TRON). Sweeps on BSC,
-  Polygon, Base, Arbitrum, Optimism and the other L2s cost cents (the tool adds the L1 data fee where a chain charges
-  one); Ethereum costs dollars. **A TRON USDT sweep burns roughly 7–14 TRX per address**, so on TRON let small payments
-  add up, or offer cheaper chains for small plans.
+- **Bitcoin and Litecoin**: restore the same words in Sparrow or Electrum and raise the gap limit; all payments then
+  show as one balance.
+- **EVM chains and TRON**: `walletgate-tools sweep <chain>` moves paid orders into your main address. It needs a little
+  of the chain's own coin (BNB, POL, ETH, TRX) on the main address for fees; some wallets can pay the fee in USDT
+  instead.
+
+**[Where is my money?](GETTING-PAID.md)** explains each of these step by step, with the costs per chain and the
+wallets that pay fees in USDT.
 
 ## 10. When it needs you
 

@@ -26,3 +26,5 @@ gateway.start()
 Async apps: `await gateway.run()` as a task, and the `a*` methods (`await gateway.acreate_order(...)`).
 
 Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/walletgate
+
+Payments on most chains land on a fresh address per order, not on the first address your wallet app shows. Read [Where is my money?](https://github.com/OmegaSyntax/walletgate/blob/main/docs/GETTING-PAID.md) before your first payment.

@@ -28,3 +28,5 @@ Store: `WALLETGATE_STORE=sqlite:walletgate.db` (Node 22.13+ built-in SQLite, or 
 `postgresql://…` (install `pg`), `mysql://…` (install `mysql2`), `mongodb://…` (install `mongodb`), or `memory:` for tests.
 
 Full guide, chain list and the merchant setup steps: https://github.com/OmegaSyntax/walletgate
+
+Payments on most chains land on a fresh address per order, not on the first address your wallet app shows. Read [Where is my money?](https://github.com/OmegaSyntax/walletgate/blob/main/docs/GETTING-PAID.md) before your first payment.
