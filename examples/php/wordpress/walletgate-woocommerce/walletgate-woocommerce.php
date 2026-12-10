@@ -2,7 +2,7 @@
 /**
  * Plugin Name: walletgate for WooCommerce
  * Description: Crypto payments straight to your own wallet: USDT, USDC, BTC, LTC, ETH, TON and more. No payment provider, no custody.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  * License: MIT
