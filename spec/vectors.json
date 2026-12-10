@@ -167,6 +167,19 @@
    }
   },
   {
+   "family": "ltc",
+   "kind": "p2tr",
+   "key": "p2tr:xpub6D39rno4TW2oi3tGmu8RUcukFtU7wFnAkdFkYAcSpGZY9yoPNbkRgTbEUYyhkqacm7dyNfc5uK8oQ71M2hTALqqDQeE2JAQn9YDteoW2cQC",
+   "account_id": "a349b789fe88",
+   "addresses": {
+    "0": "ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9",
+    "1": "ltc1p4m4d6s554w3lhamw6pt5je23xvzsqxnz58wc24gc8g9n328yc3xsg3antm",
+    "7": "ltc1prze3e44g8gakjd4w3nte6r3veslmxkkes87hycga445y3a0wsr9sscslw7",
+    "100": "ltc1p78rvfw5na6njn30a35pfurrjgq28ax86tgnudtjv63xgw3azxsss7l39ta",
+    "2147483647": "ltc1pwh879ep746le3sh239m2jk8ncudttf3c99h97vwnqa29d4en447sh46ypv"
+   }
+  },
+  {
    "family": "doge",
    "kind": "p2pkh",
    "key": "dgub8rUhDtD3YFGZTUphBfpBbzvFxSMKQXYLzg87Me2ta78r2SdVLmypBUkkxrrn9RTnchsyiJSkHZyLWxD13ibBiXtuFWktBoDaGaZjQUBLNLs",
@@ -233,8 +246,8 @@
    "error": "type"
   },
   {
-   "family": "ltc",
-   "key": "p2tr:xpub6BnJJjq783EdyBeQPA9P9ao9DTS3fUqyKG5NJDcrCiwwxEkesGoHN94LZRGE7rz1jgcvmmp8j55BNx573KFq1WBwKiemzkdfNKffKx6Mvku",
+   "family": "doge",
+   "key": "p2tr:dgub8rUhDtD3YFGZTUphBfpBbzvFxSMKQXYLzg87Me2ta78r2SdVLmypBUkkxrrn9RTnchsyiJSkHZyLWxD13ibBiXtuFWktBoDaGaZjQUBLNLs",
    "error": "type"
   },
   {

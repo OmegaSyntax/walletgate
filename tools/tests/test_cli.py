@@ -152,3 +152,21 @@ def test_setup_skips_a_coin_on_zero(seed, monkeypatch, capsys):
     assert "couldn't reach a Bitcoin explorer" in out
     assert "WALLETGATE_BTC_KEY" not in out and "WALLETGATE_LTC_KEY" not in out and "WALLETGATE_TON_ADDRESS" not in out
     assert "WALLETGATE_EVM_KEY=" in out
+
+
+def test_litecoin_taproot_is_listed_found_and_exported(seed, monkeypatch, capsys):
+    feed(monkeypatch, "0", "ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9", "0", "0")
+    cli.main(["setup", "--ask"])
+    out = capsys.readouterr().out
+    assert "2) ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9   Taproot" in out
+    assert "Found it: Taproot address #0 of m/86'/2'/0'." in out
+    assert "WALLETGATE_LTC_KEY=p2tr:xpub6D39rno4TW2oi3tG" in out
+    assert any(l.split() == ["Litecoin", "(Taproot)", "ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9"] for l in out.splitlines())
+
+
+def test_litecoin_taproot_key_is_a_litecoin_wif(monkeypatch, capsys):
+    answers = iter([MNEMONIC, ""])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    cli.main(["keys", "ltc", "0", "--type", "p2tr"])
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("#0"))
+    assert "ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9" in line and line.split()[-1][0] == "T"

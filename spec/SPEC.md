@@ -37,7 +37,7 @@ open orders on that chain for 15 s.
 | family | model | address | key setting |
 |---|---|---|---|
 | btc | A | p2wpkh `bc1q`, p2tr `bc1p` (BIP86), p2sh-p2wpkh `3…`, p2pkh `1…` | `WALLETGATE_BTC_KEY=[type:]xpub…` (no type: zpub → p2wpkh, ypub → p2sh-p2wpkh, else p2pkh) |
-| ltc | A | p2wpkh `ltc1q`, p2sh-p2wpkh `M…`, p2pkh `L…` | `WALLETGATE_LTC_KEY` |
+| ltc | A | p2wpkh `ltc1q`, p2tr `ltc1p` (account m/86'/2'/0'), p2sh-p2wpkh `M…`, p2pkh `L…` | `WALLETGATE_LTC_KEY` |
 | evm | A | keccak256(uncompressed pubkey)[12:], EIP-55; one key for every EVM chain | `WALLETGATE_EVM_KEY` |
 | tron | A | base58check(0x41 ‖ the EVM 20 bytes) | `WALLETGATE_TRON_KEY` |
 | ton | B | the merchant's wallet, shown non-bounceable (`UQ…`) | `WALLETGATE_TON_ADDRESS` |

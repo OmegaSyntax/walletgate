@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from bip_utils import (Bip32Slip10Secp256k1, Bip39SeedGenerator, Bip44, Bip44Changes, Bip44Coins, Bip49, Bip49Coins,
-                       Bip84, Bip84Coins, Bip86, Bip86Coins)
+                       Bip84, Bip84Coins, Bip86, Bip86Coins, P2TRAddrEncoder)
 from Crypto.Hash import RIPEMD160, keccak
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,6 +26,7 @@ REFERENCE = {
     ("ltc", "p2wpkh"): {0: "ltc1qjmxnz78nmc8nq77wuxh25n2es7rzm5c2rkk4wh"},
     ("ltc", "p2sh-p2wpkh"): {0: "M7wtsL7wSHDBJVMWWhtQfTMSYYkyooAAXM"},
     ("ltc", "p2pkh"): {0: "LUWPbpM43E2p7ZSh8cyTBEkvpHmr3cB8Ez"},
+    ("ltc", "p2tr"): {0: "ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9"},
     ("evm", "evm"): {0: "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", 7: "0x593814d3309e2dF31D112824F0bb5aa7Cb0D7d47"},
     ("tron", "tron"): {0: "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH", 7: "TFj86XAQYBPvwUknt9yxmbc4k3zwUC7iVW"},
     ("doge", "p2pkh"): {0: "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC", 1: "DAcDAtJRztxBHyA6D6h8du1HguyTR43Mas"},
@@ -53,11 +54,16 @@ BIP = {
     ("doge", "p2pkh"): (Bip44, Bip44Coins.DOGECOIN), ("bch", "p2pkh"): (Bip44, Bip44Coins.BITCOIN_CASH),
     ("zec", "p2pkh"): (Bip44, Bip44Coins.ZCASH),
 }
+LTC_TAPROOT = Bip32Slip10Secp256k1.FromSeed(SEED).DerivePath("m/86'/2'/0'")
+REFERENCE_KEYS[("ltc", "p2tr")] = "p2tr:" + LTC_TAPROOT.PublicKey().ToExtended()
 for _family, _coin in (("doge", Bip44Coins.DOGECOIN), ("bch", Bip44Coins.BITCOIN_CASH), ("zec", Bip44Coins.ZCASH)):
     REFERENCE_KEYS[(_family, "p2pkh")] = Bip44.FromSeed(SEED, _coin).Purpose().Coin().Account(0).PublicKey().ToExtended()
 
 
 def bip_addresses(family, kind):
+    if (family, kind) == ("ltc", "p2tr"):
+        chain = LTC_TAPROOT.ChildKey(0)
+        return LTC_TAPROOT, {i: P2TRAddrEncoder.EncodeKey(chain.ChildKey(i).PublicKey().KeyObject(), hrp="ltc") for i in INDEXES}
     cls, coin = BIP[(family, kind)]
     account = cls.FromSeed(SEED, coin).Purpose().Coin().Account(0)
     chain = account.Change(Bip44Changes.CHAIN_EXT)
@@ -89,7 +95,7 @@ def bad_keys():
         {"family": "evm", "key": "xpub661MyMwAqRbcF", "error": "checksum"},
         {"family": "evm", "key": "p2tr:" + good, "error": "prefix"},
         {"family": "btc", "key": "p2xx:" + good, "error": "type"},
-        {"family": "ltc", "key": "p2tr:" + REFERENCE_KEYS[("ltc", "p2pkh")], "error": "type"},
+        {"family": "doge", "key": "p2tr:" + REFERENCE_KEYS[("doge", "p2pkh")], "error": "type"},
         {"family": "evm", "key": MNEMONIC, "error": "phrase"},
         {"family": "doge", "key": REFERENCE_KEYS[("btc", "p2wpkh")], "error": "type"},
     ]

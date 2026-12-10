@@ -11,7 +11,7 @@
   },
   "families": {
     "btc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_BTC_KEY", "coin_type": 0, "hrp": "bc", "p2pkh": 0, "p2sh": 5, "types": ["p2wpkh", "p2tr", "p2sh-p2wpkh", "p2pkh"], "label": "Bitcoin"},
-    "ltc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_LTC_KEY", "coin_type": 2, "hrp": "ltc", "p2pkh": 48, "p2sh": 50, "types": ["p2wpkh", "p2sh-p2wpkh", "p2pkh"], "label": "Litecoin"},
+    "ltc": {"model": "A", "kind": "utxo", "env": "WALLETGATE_LTC_KEY", "coin_type": 2, "hrp": "ltc", "p2pkh": 48, "p2sh": 50, "types": ["p2wpkh", "p2tr", "p2sh-p2wpkh", "p2pkh"], "label": "Litecoin"},
     "evm": {"model": "A", "kind": "evm", "env": "WALLETGATE_EVM_KEY", "coin_type": 60, "label": "EVM (every EVM chain)"},
     "tron": {"model": "A", "kind": "tron", "env": "WALLETGATE_TRON_KEY", "coin_type": 195, "label": "TRON"},
     "doge": {"model": "A", "kind": "utxo", "env": "WALLETGATE_DOGE_KEY", "coin_type": 3, "p2pkh": 30, "p2sh": 22, "types": ["p2pkh"], "label": "Dogecoin"},

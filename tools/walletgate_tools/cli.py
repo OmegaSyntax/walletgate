@@ -16,8 +16,8 @@ except ImportError:
 
 import requests
 from bip_utils import (Bip32Slip10Ed25519, Bip32Slip10Secp256k1, Bip39MnemonicValidator, Bip39SeedGenerator, Bip44,
-                       Bip44Changes, Bip44Coins, Bip49, Bip49Coins, Bip84, Bip84Coins, Bip86, Bip86Coins, TonAddrEncoder,
-                       TonAddrVersions)
+                       Bip44Changes, Bip44Coins, Bip49, Bip49Coins, Bip84, Bip84Coins, Bip86, Bip86Coins, P2TRAddrEncoder,
+                       TonAddrEncoder, TonAddrVersions, WifEncoder)
 
 from walletgate import CHAINS, COINS
 from walletgate import _crypto as c
@@ -45,6 +45,8 @@ BIP = {"p2pkh": (Bip44, Bip44Coins), "p2sh-p2wpkh": (Bip49, Bip49Coins), "p2wpkh
 ELECTRUM_PREFIX = {"p2pkh": "p2pkh:", "p2sh-p2wpkh": "p2wpkh-p2sh:", "p2wpkh": "p2wpkh:", "p2tr": ""}
 COIN_TYPES = {"btc": (0,), "ltc": (2, 0)}
 BIP44_COINS = {"doge": Bip44Coins.DOGECOIN, "bch": Bip44Coins.BITCOIN_CASH, "zec": Bip44Coins.ZCASH}
+LTC_TAPROOT_PATH = "m/86'/2'/0'"
+LTC_WIF = b"\xb0"
 SEARCH_INDEXES = 30
 DETECT_INDEXES = 5
 ACTIVE = ("waiting", "confirming")
@@ -98,29 +100,43 @@ class Wallet:
     def __init__(self, seed, family, kind=None):
         self.family = family
         self.kind = kind
-        if family == "evm":
-            ctx = Bip44.FromSeed(seed, Bip44Coins.ETHEREUM)
-        elif family == "tron":
-            ctx = Bip44.FromSeed(seed, Bip44Coins.TRON)
-        elif family in BIP44_COINS:
-            ctx = Bip44.FromSeed(seed, BIP44_COINS[family])
+        self.taproot = None
+        if family == "ltc" and kind == "p2tr":
+            self.taproot = Bip32Slip10Secp256k1.FromSeed(seed).DerivePath(LTC_TAPROOT_PATH)
+            xpub = self.taproot.PublicKey().ToExtended()
         else:
-            cls, coins = BIP[kind]
-            ctx = cls.FromSeed(seed, coins.BITCOIN if family == "btc" else coins.LITECOIN)
-        self.account = ctx.Purpose().Coin().Account(0)
-        xpub = self.account.PublicKey().ToExtended()
+            if family == "evm":
+                ctx = Bip44.FromSeed(seed, Bip44Coins.ETHEREUM)
+            elif family == "tron":
+                ctx = Bip44.FromSeed(seed, Bip44Coins.TRON)
+            elif family in BIP44_COINS:
+                ctx = Bip44.FromSeed(seed, BIP44_COINS[family])
+            else:
+                cls, coins = BIP[kind]
+                ctx = cls.FromSeed(seed, coins.BITCOIN if family == "btc" else coins.LITECOIN)
+            self.account = ctx.Purpose().Coin().Account(0)
+            xpub = self.account.PublicKey().ToExtended()
         self.setting = f"{kind}:{xpub}" if kind and len(kinds(family)) > 1 else xpub
         self.key = hd.AccountKey(self.setting, family)
         self.id = self.key.id
 
     def node(self, index):
+        if self.taproot:
+            return self.taproot.ChildKey(0).ChildKey(index)
         return self.account.Change(Bip44Changes.CHAIN_EXT).AddressIndex(index)
 
     def address(self, index):
+        if self.taproot:
+            return P2TRAddrEncoder.EncodeKey(self.node(index).PublicKey().KeyObject(), hrp=FAMILIES["ltc"]["hrp"])
         return self.node(index).PublicKey().ToAddress().removeprefix("bitcoincash:")
 
     def key_hex(self, index):
         return self.node(index).PrivateKey().Raw().ToHex()
+
+    def wif(self, index):
+        if self.taproot:
+            return WifEncoder.Encode(self.node(index).PrivateKey().Raw().ToBytes(), net_ver=LTC_WIF)
+        return self.node(index).PrivateKey().ToWif()
 
 
 class FoundWallet:
@@ -363,9 +379,9 @@ def cmd_keys(args):
     for index in args.indexes:
         node = wallet.node(index)
         if utxo:
-            key = ELECTRUM_PREFIX[args.type] + node.PrivateKey().ToWif()
+            key = ELECTRUM_PREFIX[args.type] + wallet.wif(index)
         elif args.family in BIP44_COINS:
-            key = node.PrivateKey().ToWif()
+            key = wallet.wif(index)
         else:
             key = wallet.key_hex(index)
         print(f"#{index}  {wallet.address(index)}  {key}")

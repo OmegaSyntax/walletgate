@@ -119,7 +119,7 @@ All of it is explained step by step in **[Where is my money?](docs/GETTING-PAID.
 | Avalanche, Sonic, Celo, Linea, ZKsync Era, Scroll, Mantle, Unichain, World Chain, Gnosis | USDC / USDT / native coin | an address per order |
 | Solana | USDC, USDT, SOL | your address + a hidden reference (Solana Pay) or a memo |
 | Bitcoin | BTC (native SegWit, Taproot, nested SegWit, legacy) | an address per order |
-| Litecoin | LTC | an address per order |
+| Litecoin | LTC (native SegWit, Taproot, nested SegWit, legacy) | an address per order |
 | Dogecoin | DOGE | an address per order |
 | Bitcoin Cash | BCH | an address per order |
 | Zcash (transparent `t1` addresses) | ZEC | an address per order |
