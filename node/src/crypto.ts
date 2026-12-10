@@ -47,14 +47,67 @@ export function pointAdd(a: Point, b: Point): Point {
   return [x, mod(lam * (a[0] - x) - a[1])];
 }
 
-export function pointMul(k: bigint, point: Point = G): Point {
-  let out: Point = null;
-  while (k > 0n) {
-    if (k & 1n) out = pointAdd(out, point);
-    point = pointAdd(point, point);
-    k >>= 1n;
+type Jacobian = [bigint, bigint, bigint];
+const INFINITY: Jacobian = [0n, 1n, 0n];
+
+function jDouble([x, y, z]: Jacobian): Jacobian {
+  if (z === 0n || y === 0n) return INFINITY;
+  const yy = mod(y * y);
+  const s = mod(4n * x * yy);
+  const m = mod(3n * x * x);
+  const x3 = mod(m * m - 2n * s);
+  return [x3, mod(m * (s - x3) - 8n * yy * yy), mod(2n * y * z)];
+}
+
+function jAddAffine(a: Jacobian, [x2, y2]: [bigint, bigint]): Jacobian {
+  const [x1, y1, z1] = a;
+  if (z1 === 0n) return [x2, y2, 1n];
+  const z1z1 = mod(z1 * z1);
+  const h = mod(x2 * z1z1 - x1);
+  const r = mod(y2 * z1 * z1z1 - y1);
+  if (h === 0n) return r === 0n ? jDouble(a) : INFINITY;
+  const hh = mod(h * h);
+  const hhh = mod(h * hh);
+  const v = mod(x1 * hh);
+  const x3 = mod(r * r - hhh - 2n * v);
+  return [x3, mod(r * (v - x3) - y1 * hhh), mod(z1 * h)];
+}
+
+function toAffine([x, y, z]: Jacobian): Point {
+  if (z === 0n) return null;
+  const zi = modInv(z);
+  const zi2 = mod(zi * zi);
+  return [mod(x * zi2), mod(y * zi2 * zi)];
+}
+
+let gPowers: [bigint, bigint][] | null = null;
+
+function generatorPowers(): [bigint, bigint][] {
+  if (!gPowers) {
+    gPowers = [];
+    let q: Jacobian = [G![0], G![1], 1n];
+    for (let i = 0; i < 256; i++) {
+      gPowers.push(toAffine(q) as [bigint, bigint]);
+      q = jDouble(q);
+    }
   }
-  return out;
+  return gPowers;
+}
+
+export function pointMul(k: bigint, point: Point = G): Point {
+  if (point === null || k === 0n) return null;
+  let acc = INFINITY;
+  if (point === G || (point[0] === G![0] && point[1] === G![1])) {
+    const powers = generatorPowers();
+    for (let i = 0; k > 0n; i++, k >>= 1n) if (k & 1n) acc = jAddAffine(acc, powers[i]);
+    return toAffine(acc);
+  }
+  const bits = k.toString(2);
+  for (const bit of bits) {
+    acc = jDouble(acc);
+    if (bit === "1") acc = jAddAffine(acc, point);
+  }
+  return toAffine(acc);
 }
 
 export function bytesToBig(b: Uint8Array): bigint {

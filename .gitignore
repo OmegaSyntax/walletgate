@@ -16,3 +16,8 @@ composer.lock
 walletgate-data/
 paid.log
 .claude/
+.dev.vars
+.wrangler/
+examples/cloudflare-demo/wrangler.toml
+examples/cloudflare-demo/public/_worker.js
+examples/cloudflare-demo/public/walletgate-widget.js

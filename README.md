@@ -8,6 +8,9 @@ server to run. Libraries for **Python**, **Node.js** and **PHP**. MIT licensed.
 - 28 chains: USDT and USDC on TRON, BNB Chain, Solana, Polygon, Base, Arbitrum, Ethereum, HyperEVM, Monad, Arc and
   more, plus Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, Zcash and TON.
 
+**Live demo: [walletgate-demo.pages.dev](https://walletgate-demo.pages.dev)**, a small shop running walletgate on
+Cloudflare Pages ([source](examples/cloudflare-demo)).
+
 > **Read [Where is my money?](docs/GETTING-PAID.md) before your first payment.** On most chains each order gets its own
 > address from your wallet, so a payment does not show up on the first address of your wallet app until you move it.
 
@@ -87,8 +90,8 @@ wallet app. Then pay $1 to a test order and find the money with [Where is my mon
 Next: the step-by-step guide for shop and bot owners, **[docs/SETUP.md](docs/SETUP.md)**, and ready-made examples for
 [aiogram](docs/frameworks/aiogram.md), [FastAPI](docs/frameworks/fastapi.md), [Flask](docs/frameworks/flask.md),
 [Express](docs/frameworks/express.md), [Next.js](docs/frameworks/nextjs.md), [plain PHP](docs/frameworks/php.md),
-[Laravel](docs/frameworks/laravel.md), [WordPress / WooCommerce](docs/frameworks/wordpress.md) and the
-[checkout widget](docs/frameworks/widget.md).
+[Laravel](docs/frameworks/laravel.md), [WordPress / WooCommerce](docs/frameworks/wordpress.md),
+[Cloudflare Pages](examples/cloudflare-demo) and the [checkout widget](docs/frameworks/widget.md).
 
 ## Where the money lands
 
@@ -203,7 +206,7 @@ node/      npm package `walletgate` (TypeScript, Node 18+, no native addons)
 php/       Composer package `walletgate/walletgate` (PHP 8.1+, gmp or bcmath; composer.json is at the repo root)
 widget/    dependency-free checkout widget with QR code
 tools/     owner CLI `walletgate-tools` (setup, keys, sweep)
-examples/  aiogram, FastAPI, Flask, Express, Next.js, plain PHP, Laravel, WooCommerce
+examples/  aiogram, FastAPI, Flask, Express, Next.js, Cloudflare Pages, plain PHP, Laravel, WooCommerce
 docs/      SETUP.md, GETTING-PAID.md, TROUBLESHOOTING.md, RELEASING.md, one page per framework
 ```
 

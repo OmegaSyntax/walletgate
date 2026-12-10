@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>walletgate demo shop: crypto payments straight to your own wallet</title>
+  <meta name="description" content="Live demo of walletgate, the open-source library for self-custody crypto payments on 28 chains in Python, Node.js and PHP.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">walletgate <span class="badge">live demo</span></a>
+    <nav>
+      <a href="https://github.com/OmegaSyntax/walletgate">GitHub</a>
+      <a href="https://github.com/OmegaSyntax/walletgate/blob/main/docs/SETUP.md">Setup guide</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Crypto payments that go straight to your own wallet</h1>
+      <p>This little shop runs <a href="https://github.com/OmegaSyntax/walletgate">walletgate</a> on Cloudflare Pages.
+        Pick an item and a coin to see the checkout: every order gets its own address from the shop owner's wallet,
+        and the page watches the blockchain until the payment arrives. No payment company, no sign-up.</p>
+      <p class="note">The payments are real crypto on the real networks. The items are imaginary: if you pay, it is
+        a tip to the developer and nothing is shipped. Creating an order without paying is fine, it simply expires.</p>
+    </section>
+
+    <section id="shop">
+      <h2>Shop</h2>
+      <div id="products" class="products"></div>
+    </section>
+
+    <section id="checkout" hidden>
+      <div class="checkout-head">
+        <button id="back" class="link" type="button">Back to the shop</button>
+        <h2 id="checkout-title">Checkout</h2>
+      </div>
+      <div id="pick">
+        <p class="step">Choose how to pay</p>
+        <input id="search" type="search" placeholder="Search a chain or coin (USDT, Solana, BNB...)" autocomplete="off">
+        <div id="chains" class="chains"></div>
+      </div>
+      <div id="paying" hidden>
+        <div class="paying-head">
+          <img id="pay-logo" alt="">
+          <div>
+            <div id="pay-title"></div>
+            <div id="pay-sub" class="muted"></div>
+          </div>
+        </div>
+        <div id="widget"></div>
+        <div id="done" class="done" hidden>
+          <h3>Payment received, thank you!</h3>
+          <p>It went straight to the shop owner's wallet. That's the whole idea.</p>
+        </div>
+      </div>
+      <p id="error" class="error" hidden></p>
+    </section>
+
+    <section>
+      <h2>Supported networks</h2>
+      <div id="networks" class="networks"></div>
+    </section>
+
+    <section class="how">
+      <h2>How it works</h2>
+      <ol>
+        <li>The shop's server holds only the wallet's <strong>public</strong> keys: it can make addresses, never spend.</li>
+        <li>Each order gets a fresh address (or, on TON and Solana, the shop's address plus a memo).</li>
+        <li>walletgate reads public blockchain data and marks the order paid once it is confirmed.</li>
+        <li>The money is in the owner's wallet from the first second. <a href="https://github.com/OmegaSyntax/walletgate/blob/main/docs/GETTING-PAID.md">Where is my money?</a></li>
+      </ol>
+      <pre><code>pip install walletgate        npm install walletgate        composer require walletgate/walletgate</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    <p>Open source (MIT) at <a href="https://github.com/OmegaSyntax/walletgate">github.com/OmegaSyntax/walletgate</a>.
+      This page stores no personal data; orders are kept for the demo only. Network and coin logos belong to their projects.</p>
+  </footer>
+
+  <script src="/walletgate-widget.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "walletgate-cloudflare-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler pages dev public",
+    "deploy": "node build.mjs && wrangler pages deploy public"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.50.0"
+  }
+}
