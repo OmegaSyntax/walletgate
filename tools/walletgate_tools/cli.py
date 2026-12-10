@@ -26,8 +26,9 @@ from walletgate.chains import FAMILIES
 
 USAGE = """Owner tool for walletgate. Run it on YOUR OWN computer, never on the server: it asks for your recovery phrase.
 
-  walletgate-tools setup
+  walletgate-tools setup [--ask]
       Turns your 12/24 words into the PUBLIC keys and addresses the server needs and prints a ready .env block.
+      It checks the blockchains to find which address types your wallet uses; --ask lets you choose instead.
 
   walletgate-tools sweep <chain> [--to ADDRESS] [--go] [--store URL | --from export.json | --indexes N ...]
       Moves money from paid order addresses into your main address (index 0). Dry run unless --go.
@@ -45,6 +46,7 @@ ELECTRUM_PREFIX = {"p2pkh": "p2pkh:", "p2sh-p2wpkh": "p2wpkh-p2sh:", "p2wpkh": "
 COIN_TYPES = {"btc": (0,), "ltc": (2, 0)}
 BIP44_COINS = {"doge": Bip44Coins.DOGECOIN, "bch": Bip44Coins.BITCOIN_CASH, "zec": Bip44Coins.ZCASH}
 SEARCH_INDEXES = 30
+DETECT_INDEXES = 5
 ACTIVE = ("waiting", "confirming")
 TON_OPTIONS = [
     ("m/44'/607'/0'", TonAddrVersions.V5R1, "W5"),
@@ -238,9 +240,74 @@ def setup_solana(seed):
             print(f"That address doesn't look right: {e}. Copy it again from your wallet app.")
 
 
+def esplora_activity(family, addresses):
+    for base in CHAINS[family].endpoints:
+        try:
+            total = 0
+            for address in addresses:
+                stats = requests.get(f"{base.rstrip('/')}/address/{address}", timeout=15).json()
+                total += stats["chain_stats"]["tx_count"] + stats["mempool_stats"]["tx_count"]
+            return total
+        except Exception:
+            continue
+    return None
+
+
+def detect_utxo(seed, family, name):
+    options = [Wallet(seed, family, kind) for kind in kinds(family)]
+    counts = [esplora_activity(family, [w.address(i) for i in range(DETECT_INDEXES)]) for w in options]
+    default = options[0]
+    if all(n is None for n in counts):
+        print(f"{name}: couldn't reach a {name} explorer, so using {hd.TYPE_NAMES[default.kind]}, the usual default.")
+        return default
+    best = max(range(len(options)), key=lambda i: counts[i] or 0)
+    if not counts[best]:
+        print(f"{name}: these words have no {name} payments yet, so using {hd.TYPE_NAMES[default.kind]}, the default in most wallets.")
+        return default
+    used = ", ".join(f"{hd.TYPE_NAMES[w.kind]} ({n} transactions)" for w, n in zip(options, counts) if n)
+    print(f"{name}: your wallet has used {used}. Using {hd.TYPE_NAMES[options[best].kind]}.")
+    return options[best]
+
+
+def ton_activity(address):
+    try:
+        data = requests.get(f"{CHAINS['ton'].endpoints[0]}/addressInformation",
+                            params={"address": address, "use_v2": "false"}, timeout=15).json()
+    except Exception:
+        return None
+    used = data.get("last_transaction_lt") not in (None, "", "0")
+    return data.get("status") == "active", used, int(data.get("balance") or 0)
+
+
+def detect_ton(seed):
+    root = Bip32Slip10Ed25519.FromSeed(seed)
+    options = [(TonAddrEncoder.EncodeKey(root.DerivePath(path).PublicKey().KeyObject(), version=version), name)
+               for path, version, name in TON_OPTIONS]
+    states = []
+    for address, _ in options:
+        states.append(ton_activity(address) or (False, False, 0))
+        time.sleep(1.1)
+    best = max(range(len(options)), key=lambda i: states[i])
+    if not any(states[best]):
+        print(f"TON: no TON wallet on these words has been used yet, so using the {options[0][1]} wallet.")
+        return options[0][0]
+    print(f"TON: found your {options[best][1]} wallet in use.")
+    return options[best][0]
+
+
+def detect_solana(seed):
+    address = Bip44.FromSeed(seed, Bip44Coins.SOLANA).Purpose().Coin().Account(0).Change(Bip44Changes.CHAIN_EXT).PublicKey().ToAddress()
+    print("Solana: using the address Phantom, Solflare and Trust Wallet show for these words.")
+    return address
+
+
 def cmd_setup(args):
     seed = ask_seed(args.seed_file)
-    wallets = [w for w in (setup_utxo(seed, "btc", "Bitcoin"), setup_utxo(seed, "ltc", "Litecoin")) if w]
+    if args.ask:
+        wallets = [w for w in (setup_utxo(seed, "btc", "Bitcoin"), setup_utxo(seed, "ltc", "Litecoin")) if w]
+    else:
+        print("\nChecking the blockchains to see which address types these words already use...")
+        wallets = [detect_utxo(seed, "btc", "Bitcoin"), detect_utxo(seed, "ltc", "Litecoin")]
     wallets += [Wallet(seed, family) for family in ("doge", "bch", "zec", "evm", "tron")]
     evm_chains = ", ".join(ch.name for ch in CHAINS.values() if ch.family == "evm")
     print(f"\nEVM chains need nothing to choose: {evm_chains}")
@@ -248,8 +315,12 @@ def cmd_setup(args):
     for wallet in wallets:
         if hd.AccountKey(wallet.setting, wallet.family).address(0) != wallet.address(0):
             sys.exit(f"Self-check failed for {wallet.family}. Don't use these keys and report the problem.")
-    ton_address = setup_ton(seed)
-    solana_address = setup_solana(seed)
+    if args.ask:
+        ton_address = setup_ton(seed)
+        solana_address = setup_solana(seed)
+    else:
+        ton_address = detect_ton(seed)
+        solana_address = detect_solana(seed)
 
     print("\nPut these in the server's environment (or the WordPress settings page). They are PUBLIC keys:")
     print("they can make addresses but can't spend, so the server never holds your money.\n")
@@ -272,6 +343,9 @@ def cmd_setup(args):
     if ton_address:
         print("\nTON needs no preparation: use your own wallet address, never an exchange deposit address.")
         print("TON USDT payments land in the same wallet.")
+    if not args.ask:
+        print("\nCompare the table with your wallet app. If one coin shows a different address there (another")
+        print("address type, account or TON wallet), run `walletgate-tools setup --ask` and paste that address.")
 
 
 def cmd_keys(args):
@@ -495,6 +569,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="walletgate-tools", description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     setup = sub.add_parser("setup", help="print the public keys and addresses for the server")
+    setup.add_argument("--ask", action="store_true", help="choose the address types yourself instead of detecting them on the blockchains")
     keys = sub.add_parser("keys", help="print the private key of order addresses")
     keys.add_argument("family", choices=["btc", "ltc", "doge", "bch", "zec", "evm", "tron"])
     keys.add_argument("indexes", nargs="+", type=int)

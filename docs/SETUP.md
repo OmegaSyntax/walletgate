@@ -92,19 +92,19 @@ walletgate-tools setup
    `walletgate-tools setup --seed-file words.txt` (any layout works: one line, one word per line, numbered, or with
    commas; add a line `passphrase: …` if you have one). **Delete that file afterwards**: anyone who reads it owns
    your wallet.
-2. **Bitcoin and Litecoin**: it lists the first address of each address type (Native SegWit `bc1q…`, Taproot `bc1p…`,
-   Nested SegWit `3…`, Legacy `1…`). Open your wallet app's Receive screen and type the number of the one it shows.
-   If none matches, **paste the address your app shows** and the tool searches your wallet for it: other account
-   numbers, both coin types Litecoin apps use, and the Litewallet/BRD layout. Apps that move to a new address after
-   every payment are fine: the tool finds where you are and tells you.
+2. It finds the rest by itself. It checks the blockchains to see which Bitcoin and Litecoin address type (Native
+   SegWit `bc1q…`, Taproot `bc1p…`, Nested SegWit `3…`, Legacy `1…`) and which TON wallet (W5 or V4) your words
+   have already used, and picks that one. Words that were never used get the defaults most wallet apps use. EVM
+   chains, TRON, Dogecoin, Bitcoin Cash, Zcash and Solana have one standard address each, so there is nothing to
+   pick. Every EVM chain uses the same key and the same address as MetaMask/Trust Wallet account 1.
+3. **Compare the table it prints with your wallet app.** If one coin shows a different address in your app (a
+   different address type, account or TON wallet), run `walletgate-tools setup --ask`. That version asks you
+   instead: type the number of the address your app shows, or **paste the address** and the tool searches your
+   wallet for it (other account numbers, both coin types Litecoin apps use, the Litewallet/BRD layout, and apps that
+   move to a new address after every payment).
    - If it says "change address", you copied from a transaction, not from the Receive screen.
    - Litecoin `ltcmweb1…` addresses are private MWEB addresses that nobody can watch; paste the normal one.
    - Type `0` to skip a coin.
-3. **EVM chains, TRON, Dogecoin, Bitcoin Cash and Zcash**: nothing to choose. Every EVM chain uses the same key and
-   the same address as MetaMask/Trust Wallet account 1.
-4. **TON**: pick the address your TON app shows (W5 or V4), or paste it.
-5. **Solana**: confirm the address it shows (the one Phantom, Solflare and Trust Wallet use for these words), or paste
-   yours.
 
 It ends by printing a block like this:
 
