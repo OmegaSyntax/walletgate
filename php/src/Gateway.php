@@ -6,7 +6,7 @@ namespace Walletgate;
 
 final class Gateway
 {
-    public const VERSION = '0.3.1';
+    public const VERSION = '0.3.2';
     public const LATE_EVERY = 10;
     public const LATE_WINDOW = 3 * 86400;
     public const CONFIRM_TIMEOUT = 2 * 86400;

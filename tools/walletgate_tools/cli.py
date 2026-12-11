@@ -30,8 +30,9 @@ USAGE = """Owner tool for walletgate. Run it on YOUR OWN computer, never on the 
       Turns your 12/24 words into the PUBLIC keys and addresses the server needs and prints a ready .env block.
       It checks the blockchains to find which address types your wallet uses; --ask lets you choose instead.
 
-  walletgate-tools sweep <chain> [--to ADDRESS] [--go] [--store URL | --from export.json | --indexes N ...]
+  walletgate-tools sweep <chain> [--to ADDRESS] [--go] [--store URL | --from export.json | --indexes N ... | --scan [GAP]]
       Moves money from paid order addresses into your main address (index 0). Dry run unless --go.
+      --scan needs no database: it checks the addresses one by one on the blockchain.
 
   walletgate-tools keys btc|ltc|doge|bch|zec|evm|tron INDEX [INDEX ...] [--type p2wpkh]
       Prints the private keys of single order addresses (Electrum import format for BTC/LTC, WIF for DOGE/BCH/ZEC).
@@ -39,6 +40,9 @@ USAGE = """Owner tool for walletgate. Run it on YOUR OWN computer, never on the 
 Every command asks for your recovery phrase. To skip typing it, save it in a text file and add
 --seed-file words.txt (or set WALLETGATE_SEED_FILE). A line "passphrase: ..." in that file sets the passphrase.
 Delete the file when you're done: anyone who reads it owns your wallet.
+
+After you type the phrase it offers to save it in a password-protected zip (AES-256, ~/.walletgate/seed.zip or
+WALLETGATE_VAULT). Next time it asks only for that password; press Enter there to type the phrase instead.
 """
 
 BIP = {"p2pkh": (Bip44, Bip44Coins), "p2sh-p2wpkh": (Bip49, Bip49Coins), "p2wpkh": (Bip84, Bip84Coins), "p2tr": (Bip86, Bip86Coins)}
@@ -65,6 +69,10 @@ def read_seed_file(path):
         text = Path(path).read_text("utf-8-sig")
     except OSError as e:
         sys.exit(f"Can't read the recovery phrase file {path}: {e}")
+    return parse_seed(text)
+
+
+def parse_seed(text):
     passphrase = ""
     lines = []
     for line in text.splitlines():
@@ -85,11 +93,66 @@ def ask_seed(path=None):
             sys.exit(f"{path} doesn't hold a valid 12/24-word recovery phrase. Check the words and their order.")
         print(f"Using the recovery phrase from {path}. Delete that file when you're done.")
         return Bip39SeedGenerator(words).Generate(passphrase)
+    vault = vault_path()
+    if vault.exists():
+        saved = open_vault(vault)
+        if saved:
+            return Bip39SeedGenerator(saved[0]).Generate(saved[1])
     words = " ".join(getpass.getpass("Recovery phrase (typing is hidden): ").lower().split())
     if not Bip39MnemonicValidator().IsValid(words):
         sys.exit("That is not a valid BIP39 recovery phrase. Check the words and their order.")
     passphrase = getpass.getpass("Passphrase, if your wallet has one (else just press Enter): ")
+    if not vault.exists() and confirm(f"Save it in a password-protected zip ({vault}) so next time you only type a password? [y/N]: "):
+        save_vault(vault, words, passphrase)
     return Bip39SeedGenerator(words).Generate(passphrase)
+
+
+def vault_path():
+    return Path(os.environ.get("WALLETGATE_VAULT") or Path.home() / ".walletgate" / "seed.zip")
+
+
+def confirm(prompt):
+    return input(prompt).strip().lower() in ("y", "yes")
+
+
+def save_vault(vault, words, passphrase):
+    import pyzipper
+
+    while True:
+        password = getpass.getpass("New zip password (typing is hidden): ")
+        if len(password) < 8:
+            print("Use at least 8 characters.")
+        elif getpass.getpass("Type it again: ") != password:
+            print("They don't match, try again.")
+        else:
+            break
+    vault.parent.mkdir(parents=True, exist_ok=True)
+    text = words + (f"\npassphrase: {passphrase}" if passphrase else "") + "\n"
+    with pyzipper.AESZipFile(vault, "w", compression=pyzipper.ZIP_DEFLATED, encryption=pyzipper.WZ_AES) as z:
+        z.setpassword(password.encode())
+        z.writestr("seed.txt", text)
+    print(f"Saved to {vault} (AES-256). Forget the password and only your written-down words get you back in.")
+
+
+def open_vault(vault):
+    import pyzipper
+
+    for _ in range(3):
+        password = getpass.getpass(f"Password for {vault} (typing is hidden, Enter to type the phrase instead): ")
+        if not password:
+            return None
+        try:
+            with pyzipper.AESZipFile(vault) as z:
+                z.setpassword(password.encode())
+                words, passphrase = parse_seed(z.read("seed.txt").decode("utf-8"))
+        except RuntimeError:
+            print("Wrong password.")
+            continue
+        if not Bip39MnemonicValidator().IsValid(words):
+            sys.exit(f"{vault} doesn't hold a valid recovery phrase. Delete it and save it again.")
+        print(f"Unlocked the recovery phrase saved in {vault}.")
+        return words, passphrase
+    sys.exit("Wrong password 3 times.")
 
 
 def kinds(family):
@@ -413,6 +476,20 @@ def load_targets(args, chain, wallet):
     return sorted(seen.items())
 
 
+def scan(wallet, gap, used):
+    found, empty, index = [], 0, 1
+    while empty < gap:
+        address = wallet.address(index)
+        if used(address):
+            found.append((index, address))
+            empty = 0
+        else:
+            empty += 1
+        index += 1
+    print(f"Scanned #1 to #{index - 1}, stopped after {gap} unused in a row: {len(found)} used.")
+    return found
+
+
 def matching(wallet, index, address):
     if index == 0:
         print("#0 is your main address, skipped.")
@@ -478,7 +555,7 @@ class Evm:
         raise RuntimeError(f"transaction {txid} is not mined after 3 minutes, check it on the explorer")
 
 
-def sweep_evm(chain, wallet, targets, to, go):
+def sweep_evm(chain, wallet, targets, to, go, gap):
     from eth_utils import is_address, to_checksum_address
 
     rpc = Evm(chain)
@@ -490,6 +567,9 @@ def sweep_evm(chain, wallet, targets, to, go):
     gas_price = int(rpc.rpc("eth_gasPrice"), 16) * 12 // 10
     tokens = [coin for coin in COINS.values() if coin.chain == chain.id and coin.contract and coin.symbol != chain.gas]
     l1 = rpc.l1_fee()
+    if targets is None:
+        targets = scan(wallet, gap, lambda a: rpc.balance(a) or int(rpc.rpc("eth_getTransactionCount", a, "latest"), 16)
+                       or any(rpc.token_balance(t.contract, a) for t in tokens))
     for index, address in targets:
         address = matching(wallet, index, address)
         if not address:
@@ -519,7 +599,7 @@ def sweep_evm(chain, wallet, targets, to, go):
                 print(f"   done: {rpc.send(key, to, gas, gas_price, value=have - cost)}")
 
 
-def sweep_tron(chain, wallet, targets, to, go, fee_trx, api_key):
+def sweep_tron(chain, wallet, targets, to, go, fee_trx, api_key, gap):
     from tronpy import Tron
     from tronpy.exceptions import AddressNotFound
     from tronpy.keys import PrivateKey, is_base58check_address
@@ -541,6 +621,15 @@ def sweep_tron(chain, wallet, targets, to, go, fee_trx, api_key):
         except AddressNotFound:
             return Decimal(0)
 
+    def used(address):
+        try:
+            client.get_account(address)
+            return True
+        except AddressNotFound:
+            return bool(contract.functions.balanceOf(address))
+
+    if targets is None:
+        targets = scan(wallet, gap, used)
     for index, address in targets:
         address = matching(wallet, index, address)
         if not address:
@@ -577,13 +666,13 @@ def cmd_sweep(args):
 
         chain = dataclasses.replace(chain, endpoints=tuple(args.api.split()))
     wallet = Wallet(ask_seed(args.seed_file), chain.family)
-    targets = load_targets(args, chain.id, wallet)
+    targets = None if args.scan else load_targets(args, chain.id, wallet)
     if not args.go:
         print("\nDry run, nothing is sent. Add --go to move the funds.\n")
     if chain.family == "tron":
-        sweep_tron(chain, wallet, targets, args.to, args.go, args.tron_fee, args.trongrid_key)
+        sweep_tron(chain, wallet, targets, args.to, args.go, args.tron_fee, args.trongrid_key, args.scan)
     else:
-        sweep_evm(chain, wallet, targets, args.to, args.go)
+        sweep_evm(chain, wallet, targets, args.to, args.go, args.scan)
     print("\nFinished.")
 
 
@@ -599,9 +688,12 @@ def main(argv=None):
     sweep = sub.add_parser("sweep", help="collect paid orders into your main address")
     sweep.add_argument("chain")
     sweep.add_argument("--to", help="send here instead of your main address (index 0)")
-    sweep.add_argument("--store", help="the store URL your app uses, e.g. sqlite:///walletgate.db (default: WALLETGATE_STORE)")
-    sweep.add_argument("--from", dest="from_file", help="a JSON file from gateway.export_paid(chain)")
-    sweep.add_argument("--indexes", nargs="+", type=int, help="sweep these indexes instead")
+    source = sweep.add_mutually_exclusive_group()
+    source.add_argument("--store", help="the store URL your app uses, e.g. sqlite:///walletgate.db (default: WALLETGATE_STORE)")
+    source.add_argument("--from", dest="from_file", help="a JSON file from gateway.export_paid(chain)")
+    source.add_argument("--indexes", nargs="+", type=int, help="sweep these indexes instead")
+    source.add_argument("--scan", nargs="?", const=50, type=int, metavar="GAP",
+                        help="find used addresses on the blockchain itself, stopping after GAP unused in a row (default 50)")
     sweep.add_argument("--api", help="your own RPC URL instead of the public one")
     sweep.add_argument("--tron-fee", type=Decimal, default=Decimal(30), help="TRX budget per USDT transfer (default 30, unused TRX comes back)")
     sweep.add_argument("--trongrid-key", help="TronGrid API key if you use api.trongrid.io")

@@ -84,7 +84,8 @@ your main address (#0).
 
    Use the same store URL as your app (`WALLETGATE_STORE`). If the database is on the server, save the output of
    `export_paid("bsc")` as a JSON file and use `--from paid.json` instead. Or list the address numbers yourself:
-   `walletgate-tools sweep bsc --indexes 2 3`. Addresses with nothing on them are skipped.
+   `walletgate-tools sweep bsc --indexes 2 3`. Addresses with nothing on them are skipped. No database at hand? Use
+   `walletgate-tools sweep bsc --scan`: it walks your addresses on the blockchain and stops after 50 unused in a row.
 
 3. Check the list, then move it for real:
 

@@ -4,7 +4,7 @@ from .gateway import Gateway
 from .readers import Readers, Seen
 from .store import MemoryStore, MongoStore, SQLStore, open_store, sqlite_store
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 __all__ = [
     "Gateway", "Readers", "Seen", "MemoryStore", "SQLStore", "MongoStore", "open_store", "sqlite_store",
     "WalletgateError", "ConfigError", "OrderError", "LimitError", "ChainError", "PriceError", "CHAINS", "COINS",

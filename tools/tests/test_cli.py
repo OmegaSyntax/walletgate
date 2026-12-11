@@ -12,6 +12,12 @@ from walletgate_tools import cli
 MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 
 
+@pytest.fixture(autouse=True)
+def no_vault(tmp_path, monkeypatch):
+    monkeypatch.setenv("WALLETGATE_VAULT", str(tmp_path / "vault" / "seed.zip"))
+    monkeypatch.setattr(cli, "confirm", lambda prompt: False)
+
+
 @pytest.fixture
 def seed(monkeypatch):
     answers = iter([MNEMONIC, ""])
@@ -170,3 +176,47 @@ def test_litecoin_taproot_key_is_a_litecoin_wif(monkeypatch, capsys):
     cli.main(["keys", "ltc", "0", "--type", "p2tr"])
     line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("#0"))
     assert "ltc1puht8rk95c53q3u9w3pf9h3jfcutcrl9lxc7rqsdthjrse4k6sn7q9tuqm9" in line and line.split()[-1][0] == "T"
+
+
+def test_vault_saves_then_unlocks_with_password(tmp_path, monkeypatch, capsys):
+    vault = tmp_path / "vault" / "seed.zip"
+    monkeypatch.setattr(cli, "confirm", lambda prompt: True)
+    answers = iter([MNEMONIC, "pass phrase", "short", "longpassword", "nomatch", "longpassword", "longpassword"])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    cli.main(["keys", "evm", "0"])
+    first = capsys.readouterr().out
+    assert vault.exists() and MNEMONIC.encode() not in vault.read_bytes()
+    answers = iter(["wrong", "longpassword"])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    cli.main(["keys", "evm", "0"])
+    second = capsys.readouterr().out
+    assert "Wrong password." in second and "Unlocked" in second
+    assert first.splitlines()[-1] == second.splitlines()[-1]
+    assert "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" not in second
+
+
+def test_vault_enter_skips_to_typing(tmp_path, monkeypatch, capsys):
+    answers = iter(["longpassword", "longpassword"])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    cli.save_vault(cli.vault_path(), "abandon " * 11 + "about", "")
+    answers = iter(["", MNEMONIC, ""])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    cli.main(["keys", "evm", "0"])
+    assert "0x9858EfFD232B4033E47d90003D41EC34EcaEda94" in capsys.readouterr().out
+
+
+def test_sweep_scan_stops_after_gap(seed, monkeypatch, capsys):
+    monkeypatch.setattr(cli.Evm, "__init__", lambda self, chain: setattr(self, "chain", chain))
+    monkeypatch.setattr(cli.Evm, "l1_fee", lambda self: 0)
+    words = cli.Bip39SeedGenerator(MNEMONIC).Generate("")
+    wallet = cli.Wallet(words, "evm")
+    paid = {wallet.address(2), wallet.address(9)}
+    swept = wallet.address(5)
+    monkeypatch.setattr(cli.Evm, "balance", lambda self, a: 0)
+    monkeypatch.setattr(cli.Evm, "token_balance", lambda self, contract, a: 10**18 if a in paid else 0)
+    monkeypatch.setattr(cli.Evm, "estimate", lambda self, tx, fallback: fallback)
+    monkeypatch.setattr(cli.Evm, "rpc", lambda self, method, *p: "0x1" if method == "eth_getTransactionCount" and p[0] == swept else "0x0" if method == "eth_getTransactionCount" else "0x1")
+    cli.main(["sweep", "bsc", "--scan", "5"])
+    out = capsys.readouterr().out
+    assert "Scanned #1 to #14, stopped after 5 unused in a row: 3 used." in out
+    assert f"#2 {wallet.address(2)}" in out and f"#9 {wallet.address(9)}" in out and f"#5 {swept}" not in out
