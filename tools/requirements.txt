@@ -2,3 +2,4 @@ bip_utils
 eth-account
 tronpy
 requests
+pyzipper>=0.3.6
