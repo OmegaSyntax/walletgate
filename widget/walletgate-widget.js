@@ -360,9 +360,9 @@
     openWallet: "Open in wallet",
     qrLink: "Payment link",
     qrAddress: "Address only",
-    qrLinkHint: "Wallet apps fill in the network, coin and amount from this code. Paying from an exchange app? Choose Address only.",
-    qrAddressHint: "For exchange apps and others that can't read payment links. Pick the network and enter the amount yourself.",
-    qrAddressMemoHint: "For exchange apps and others that can't read payment links. Pick the network, then enter the amount and the memo yourself.",
+    qrLinkHint: "Wallets that read payment links fill in the network, coin and amount. If yours says not supported, choose Address only.",
+    qrAddressHint: "Works in any wallet or exchange app: pick the network and enter the amount yourself.",
+    qrAddressMemoHint: "Works in any wallet or exchange app: pick the network, then enter the amount and the memo yourself.",
     explorer: "View on explorer",
     left: "Time left",
     exchange: "Paying from an exchange? The amount that arrives must be at least the amount above, so add the withdrawal fee.",
@@ -419,8 +419,14 @@
     var ticker = null;
     var stopped = false;
     // "link" shows payment_uri (network, coin and amount filled in for wallets that read it); "address" shows the bare
-    // address, for apps that refuse payment links they don't understand.
-    var qrMode = "link";
+    // address, which every wallet and exchange app can scan. EIP-681 (ethereum:) and Solana Pay (solana:) links are
+    // refused as "not supported" by many apps, so those start on the address; BIP 21 and TON links are widely read and
+    // start on the link. options.qrMode ("link" or "address") picks the start for every order.
+    var qrMode = null;
+    function startMode(o) {
+      if (options.qrMode === "link" || options.qrMode === "address") return options.qrMode;
+      return /^(ethereum|solana):/.test(o.payment_uri || "") ? "address" : "link";
+    }
 
     function copyButton(value) {
       return '<button type="button" data-copy="' + esc(value) + '">' + esc(t.copy) + "</button>";
@@ -451,7 +457,7 @@
                 background: options.qrBackground }
               : undefined;
             var hasLink = o.payment_uri && o.payment_uri !== o.address;
-            var showLink = hasLink && qrMode === "link";
+            var showLink = hasLink && (qrMode || startMode(o)) === "link";
             html += '<div class="sp-row sp-qr">' + qrSvg(showLink ? o.payment_uri : o.address, options.qrSize || 200, look);
             if (hasLink) {
               html += '<div class="sp-qr-mode" role="group">' +

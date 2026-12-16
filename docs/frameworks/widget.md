@@ -43,8 +43,11 @@ cameras will not read the code.
 
 Under the QR code a **Payment link / Address only** switch appears whenever the order's `payment_uri` is more than the
 bare address. The payment link (EIP-681 on EVM chains, BIP 21 on Bitcoin-like chains, Solana Pay, TON transfer links)
-lets most wallets fill in the network, coin and amount by themselves; "Address only" is for apps that refuse links
-they don't understand, where the customer types the amount (and memo) in. The labels are `text.qrLink`,
+lets wallets that read it fill in the network, coin and amount by themselves; "Address only" works in every wallet and
+exchange app, where the customer picks the network and types the amount (and memo) in. Many apps refuse EIP-681
+(`ethereum:`) and Solana Pay (`solana:`) links as "not supported", so those orders start on the address; Bitcoin-like
+and TON links are widely read and start on the link. Pass `qrMode: "link"` or `qrMode: "address"` to choose the start
+for every order. The labels are `text.qrLink`,
 `text.qrAddress` and the hints `text.qrLinkHint`, `text.qrAddressHint` and `text.qrAddressMemoHint`.
 
 Rows carry class names (`sp-amount`, `sp-address`, `sp-memo`, `sp-qr`, `sp-timer`, `sp-status`, ...) and the card
