@@ -59,5 +59,10 @@ Run it locally on Cloudflare's runtime with `npm run dev` (it reads `.dev.vars` 
   (at most once every 10 seconds per order). An order nobody watches is checked the next time someone opens it.
 - The payments are real. Collect them like any other walletgate payment, see
   [Where is my money?](../../docs/GETTING-PAID.md).
-- Network and coin logos belong to their projects (chain icons from DefiLlama, coin icons from cryptocurrency-icons,
-  CC0).
+- Network and coin logos belong to their projects (chain icons from DefiLlama at 128 px, coin icons from
+  cryptocurrency-icons, CC0; TON, HYPE, MON, S, CELO and MNT coin icons made round from their CoinGecko and DefiLlama
+  images). The heading font is Bricolage Grotesque (SIL Open Font License), served from
+  `public/fonts` so the page makes no third-party requests.
+- The checkout asks for the coin first and the network second, and each coin's QR code is drawn in that coin's colours
+  with its logo in the middle (the widget's `qrLogo`, `qrColor`, `qrEyeColor` and `qrBackground` options; the colours
+  are darkened in `app.js` until a phone camera reads them easily).

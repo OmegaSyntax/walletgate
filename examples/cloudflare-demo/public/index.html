@@ -5,73 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>walletgate demo shop: crypto payments straight to your own wallet</title>
   <meta name="description" content="Live demo of walletgate, the open-source library for self-custody crypto payments on 28 chains in Python, Node.js and PHP.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%233046F5'/%3E%3Cpath d='M8 11h16v12H8z' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M19 17h5' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/">walletgate <span class="badge">live demo</span></a>
-    <nav>
+    <a class="brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M8 11h16v12H8z"/><path d="M19 17h5"/></svg>
+      walletgate <span class="badge">demo</span>
+    </a>
+    <nav aria-label="Project links">
       <a href="https://github.com/OmegaSyntax/walletgate">GitHub</a>
       <a href="https://github.com/OmegaSyntax/walletgate/blob/main/docs/SETUP.md">Setup guide</a>
     </nav>
   </header>
 
   <main>
-    <section class="hero">
-      <h1>Crypto payments that go straight to your own wallet</h1>
-      <p>This little shop runs <a href="https://github.com/OmegaSyntax/walletgate">walletgate</a> on Cloudflare Pages.
-        Pick an item and a coin to see the checkout: every order gets its own address from the shop owner's wallet,
-        and the page watches the blockchain until the payment arrives. No payment company, no sign-up.</p>
-      <p class="note">The payments are real crypto on the real networks. The items are imaginary: if you pay, it is
-        a tip to the developer and nothing is shipped. Creating an order without paying is fine, it simply expires.</p>
-    </section>
-
-    <section id="shop">
-      <h2>Shop</h2>
-      <div id="products" class="products"></div>
-    </section>
-
-    <section id="checkout" hidden>
-      <div class="checkout-head">
-        <button id="back" class="link" type="button">Back to the shop</button>
-        <h2 id="checkout-title">Checkout</h2>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Get paid in crypto, straight to your own wallet.</h1>
+        <p class="lede">Every order gets its own address from the shop owner's wallet. The page watches the blockchain
+          and confirms the payment by itself. No payment company in between, no sign-up, no fees but the network's.</p>
+        <p class="lede">This shop runs <a href="https://github.com/OmegaSyntax/walletgate">walletgate</a> on Cloudflare
+          Pages. Pick something and try the checkout.</p>
       </div>
-      <div id="pick">
-        <p class="step">Choose how to pay</p>
-        <input id="search" type="search" placeholder="Search a chain or coin (USDT, Solana, BNB...)" autocomplete="off">
-        <div id="chains" class="chains"></div>
-      </div>
-      <div id="paying" hidden>
-        <div class="paying-head">
-          <img id="pay-logo" alt="">
-          <div>
-            <div id="pay-title"></div>
-            <div id="pay-sub" class="muted"></div>
-          </div>
+
+      <div class="install" role="group" aria-label="Install walletgate">
+        <div class="install-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-cmd="pip install walletgate">Python</button>
+          <button type="button" role="tab" aria-selected="false" data-cmd="npm install walletgate">Node.js</button>
+          <button type="button" role="tab" aria-selected="false" data-cmd="composer require walletgate/walletgate">PHP</button>
         </div>
-        <div id="widget"></div>
-        <div id="done" class="done" hidden>
-          <h3>Payment received, thank you!</h3>
-          <p>It went straight to the shop owner's wallet. That's the whole idea.</p>
-        </div>
+        <div class="install-line"><code id="install-cmd">pip install walletgate</code><button type="button" id="install-copy" class="ghost">Copy</button></div>
       </div>
-      <p id="error" class="error" hidden></p>
+
+      <div class="shop" id="shop" aria-labelledby="shop-title">
+        <div class="shop-head">
+          <h2 id="shop-title">Tip jar</h2>
+          <p>Real payments, imaginary goods. Paying is a tip to the developer; an unpaid order simply expires.</p>
+        </div>
+        <div id="products" class="products" role="radiogroup" aria-label="Choose an item"></div>
+        <button type="button" id="checkout-open" class="primary" disabled>Pay with crypto</button>
+        <p class="shop-foot" id="coin-strip" aria-hidden="true"></p>
+      </div>
     </section>
 
-    <section>
-      <h2>Supported networks</h2>
-      <div id="networks" class="networks"></div>
-    </section>
-
-    <section class="how">
-      <h2>How it works</h2>
-      <ol>
-        <li>The shop's server holds only the wallet's <strong>public</strong> keys: it can make addresses, never spend.</li>
-        <li>Each order gets a fresh address (or, on TON and Solana, the shop's address plus a memo).</li>
-        <li>walletgate reads public blockchain data and marks the order paid once it is confirmed.</li>
-        <li>The money is in the owner's wallet from the first second. <a href="https://github.com/OmegaSyntax/walletgate/blob/main/docs/GETTING-PAID.md">Where is my money?</a></li>
+    <section class="how" aria-labelledby="how-title">
+      <h2 id="how-title">What happens when you pay</h2>
+      <ol class="steps">
+        <li><h3>The shop makes an address</h3><p>Its server holds only the wallet's public keys. It can create addresses, never spend from them.</p></li>
+        <li><h3>Your order gets its own</h3><p>A fresh address per order. On TON and Solana it's the shop's address plus a short memo.</p></li>
+        <li><h3>The chain is watched</h3><p>walletgate reads public blockchain data and marks the order paid once it's confirmed.</p></li>
+        <li><h3>The money is already home</h3><p>It sits in the owner's wallet from the first second. <a href="https://github.com/OmegaSyntax/walletgate/blob/main/docs/GETTING-PAID.md">Where is my money?</a></p></li>
       </ol>
-      <pre><code>pip install walletgate        npm install walletgate        composer require walletgate/walletgate</code></pre>
+    </section>
+
+    <section class="networks-section" aria-labelledby="networks-title">
+      <div class="section-head">
+        <h2 id="networks-title">Accepts payments on <span id="network-count">28</span> networks</h2>
+        <p>Stablecoins on most of them, plus each network's own coin.</p>
+      </div>
+      <ul id="networks" class="networks"></ul>
     </section>
   </main>
 
@@ -79,6 +75,59 @@
     <p>Open source (MIT) at <a href="https://github.com/OmegaSyntax/walletgate">github.com/OmegaSyntax/walletgate</a>.
       This page stores no personal data; orders are kept for the demo only. Network and coin logos belong to their projects.</p>
   </footer>
+
+  <dialog id="checkout" aria-labelledby="sheet-title">
+    <div class="sheet">
+      <div class="sheet-top">
+        <button type="button" id="sheet-back" class="icon-btn is-off" aria-label="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="sheet-title">
+          <h2 id="sheet-title">Choose a coin</h2>
+          <p id="sheet-sub"></p>
+        </div>
+        <button type="button" id="sheet-close" class="icon-btn" aria-label="Close checkout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <ol class="progress" aria-label="Checkout steps">
+        <li data-step="coin">Coin</li>
+        <li data-step="network">Network</li>
+        <li data-step="pay">Pay</li>
+      </ol>
+
+      <div class="sheet-body">
+        <p id="error" class="error" role="alert" hidden></p>
+
+        <div id="step-coin" class="step">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+            <input id="search" type="search" placeholder="Search coins and networks" autocomplete="off" aria-label="Search coins and networks">
+          </label>
+          <div id="coins" class="coin-grid"></div>
+          <div id="search-networks" class="network-list" hidden></div>
+          <p id="no-match" class="empty" hidden>Nothing matches that. Try a coin like USDT or a network like Solana.</p>
+        </div>
+
+        <div id="step-network" class="step" hidden>
+          <p class="hint">Send from a wallet or exchange that uses the same network, or the payment is lost.</p>
+          <div id="networks-for-coin" class="network-list"></div>
+        </div>
+
+        <div id="step-pay" class="step" hidden>
+          <div id="creating" class="creating" hidden><span class="spinner" aria-hidden="true"></span>Creating your order…</div>
+          <div id="widget"></div>
+          <div id="done" class="done" hidden>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M14 25l7 7 13-15"/></svg>
+            <h3>Payment received</h3>
+            <p>It went straight to the shop owner's wallet, with nobody in between. That's the whole idea.</p>
+            <button type="button" id="done-close" class="primary">Back to the shop</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </dialog>
 
   <script src="/walletgate-widget.js"></script>
   <script src="/app.js"></script>
