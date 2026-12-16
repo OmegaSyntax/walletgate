@@ -487,7 +487,7 @@ class Gateway:
         values = {
             "address": order["address"], "amount": order["amount"], "units": order["units"],
             "memo": urllib.parse.quote(order.get("memo") or ""), "contract": coin.contract,
-            "reference": order.get("reference") or "",
+            "reference": order.get("reference") or "", "chain_id": str(chain.chain_id) if chain.chain_id else "",
         }
         link = coin.link or chain.link
         view = dict(order)

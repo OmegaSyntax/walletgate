@@ -57,6 +57,11 @@ test("order fields", async () => {
   assert.equal(order.memo, null);
   assert.equal(order.customer_id, "42");
   assert.equal(order.explorer_url, `https://bscscan.com/address/${order.address}`);
+  // EIP-681 links carry the chain id, so a wallet that scans them picks BNB Smart Chain and the token by itself.
+  assert.equal(order.payment_uri,
+    `ethereum:0x55d398326f99059fF775485246999027B3197955@56/transfer?address=${order.address}&uint256=4000000000000000000`);
+  const bnb = await gateway.createOrder({ usd: 4, coin: "bnb", customerId: 46 });
+  assert.equal(bnb.payment_uri, `ethereum:${bnb.address}@56?value=${bnb.units}`);
   const ton = await gateway.createOrder({ usd: 4, coin: "ton", customerId: 43 });
   assert.equal(ton.memo_kind, "comment");
   assert.equal(ton.memo!.length, 8);

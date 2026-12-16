@@ -505,7 +505,7 @@ export class Gateway {
     const received = BigInt(order.received || "0");
     const values: Record<string, string> = {
       address: order.address, amount: order.amount, units: order.units, memo: encodeURIComponent(order.memo ?? ""), contract: coin.contract ?? "",
-      reference: order.reference ?? "",
+      reference: order.reference ?? "", chain_id: chain.chain_id ? String(chain.chain_id) : "",
     };
     const fill = (template: string) => template.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
     const link = coin.link || chain.link;

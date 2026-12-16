@@ -65,6 +65,11 @@ def test_order_fields(make_gateway):
     assert order["memo"] is None and order["memo_kind"] == ""
     assert order["status"] == "waiting" and order["customer_id"] == "42"
     assert order["explorer_url"] == f"https://bscscan.com/address/{order['address']}"
+    # EIP-681 links carry the chain id, so a wallet that scans them picks BNB Smart Chain and the token by itself.
+    assert order["payment_uri"] == (f"ethereum:0x55d398326f99059fF775485246999027B3197955@56/transfer"
+                                    f"?address={order['address']}&uint256=4000000000000000000")
+    bnb = gateway.create_order(4, "bnb", customer_id=46)
+    assert bnb["payment_uri"] == f"ethereum:{bnb['address']}@56?value={bnb['units']}"
     ton = gateway.create_order(4, "ton", customer_id=43)
     assert ton["memo_kind"] == "comment" and len(ton["memo"]) == 8 and ton["address"] == TON_ADDRESS
     assert ton["amount"] == "2.000" and ton["units"] == "2000000000" and ton["rate"] == "2"
@@ -299,3 +304,14 @@ def test_background_thread_watcher(make_gateway, reader):
     gateway.start(every=0.05)
     assert done.wait(5)
     gateway.stop()
+
+
+def test_every_evm_payment_link_names_its_chain():
+    from walletgate.chains import CHAINS, COINS
+    for coin in COINS.values():
+        chain = CHAINS[coin.chain]
+        if chain.family != "evm":
+            continue
+        uri = coin.uri or chain.uri
+        assert f"@{{chain_id}}" in uri and chain.chain_id, coin.id
+        assert uri.startswith("ethereum:{contract}@" if coin.contract else "ethereum:{address}@"), coin.id

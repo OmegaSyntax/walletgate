@@ -291,6 +291,9 @@ run_test('order fields', function () {
     $order = $gateway->createOrder(usd: '4', coin: 'usdtbep', ref: 'user42:month', customerId: 42);
     same([$order['amount'], $order['units'], $order['index'], $order['memo'], $order['customer_id']], ['4.00', '4000000000000000000', 1, null, '42'], 'bsc order');
     same($order['explorer_url'], "https://bscscan.com/address/{$order['address']}", 'explorer');
+    same($order['payment_uri'], "ethereum:0x55d398326f99059fF775485246999027B3197955@56/transfer?address={$order['address']}&uint256=4000000000000000000", 'evm token uri');
+    $bnb = $gateway->createOrder(4, 'bnb', '', 46);
+    same($bnb['payment_uri'], "ethereum:{$bnb['address']}@56?value={$bnb['units']}", 'evm native uri');
     $ton = $gateway->createOrder(4, 'ton', '', 43);
     same([$ton['memo_kind'], strlen($ton['memo']), $ton['amount']], ['comment', 8, '2.000'], 'ton order');
     same($ton['payment_uri'], 'ton://transfer/' . TON_ADDRESS . "?amount=2000000000&text={$ton['memo']}", 'ton uri');

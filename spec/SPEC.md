@@ -112,7 +112,9 @@ MongoDB (Python, Node.js).
 - **Another EVM chain**: add a `chains` entry with `family: "evm"`, `reader: "evm"`, `chain_id`, two keyless endpoints
   (check `eth_chainId` and a balance read at `latest − confirmations + 1` on each), `confirmations` (10–60 s of
   blocks, inside what pruned nodes keep), `gas`, `explorer`, `l1_fee` (`op` for OP-stack, `scroll` for Scroll), and
-  coin entries. Only add a stablecoin whose contract you found on the issuer's own list (Circle, Tether, USDT0) **and**
+  coin entries. The chain's `uri` is `ethereum:{address}@{chain_id}?value={units}` and each token's `uri` is
+  `ethereum:{contract}@{chain_id}/transfer?address={address}&uint256={units}` (EIP-681), so a wallet that scans the QR
+  code picks the right chain and token by itself. Only add a stablecoin whose contract you found on the issuer's own list (Circle, Tether, USDT0) **and**
   confirmed on-chain (symbol, decimals, large `totalSupply`). Add the id to `default_order`, run
   `python spec/sync.py`, and the live test (`WALLETGATE_LIVE=1 pytest python/tests/test_live.py`).
 - **A new family** (DOGE, Cosmos, Solana, …) needs code in all three languages, vectors from `make_vectors.py`, and a

@@ -614,7 +614,7 @@ final class Gateway
         $received = $order['received'] ?: '0';
         $values = ['{address}' => $order['address'], '{amount}' => $order['amount'], '{units}' => $order['units'],
             '{memo}' => rawurlencode((string) ($order['memo'] ?? '')), '{contract}' => $coin['contract'],
-            '{reference}' => (string) ($order['reference'] ?? '')];
+            '{reference}' => (string) ($order['reference'] ?? ''), '{chain_id}' => (string) ($chain['chain_id'] ?? '')];
         $link = $coin['link'] ?: $chain['link'];
         return array_merge($order, [
             'symbol' => $coin['symbol'],
