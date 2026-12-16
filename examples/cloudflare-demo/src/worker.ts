@@ -57,12 +57,6 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
 
-async function customerOf(request: Request): Promise<string> {
-  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`walletgate-demo:${ip}`));
-  return [...new Uint8Array(digest)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 function publicView(order: Record<string, unknown> | null) {
   if (!order) return null;
   const { customer_id, account, ...rest } = order;
@@ -78,7 +72,9 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     const body = (await request.json().catch(() => ({}))) as { product?: string; coin?: string };
     const product = PRODUCTS[String(body.product)];
     if (!product || !Object.prototype.hasOwnProperty.call(PRODUCTS, String(body.product))) return json({ error: "unknown product" }, 400);
-    const order = await gw.createOrder({ usd: product.usd, coin: String(body.coin), ref: `demo:${body.product}`, customerId: await customerOf(request) });
+    // No customerId: this is a demo, so there is no per-visitor limit (a real shop passes one to get walletgate's
+    // limit of 10 orders per customer per day and the reuse of an open unpaid order).
+    const order = await gw.createOrder({ usd: product.usd, coin: String(body.coin), ref: `demo:${body.product}` });
     return json(publicView(order as any));
   }
   const found = /^\/api\/orders\/([0-9a-f]{24})$/.exec(path);

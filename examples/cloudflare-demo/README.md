@@ -54,7 +54,9 @@ Run it locally on Cloudflare's runtime with `npm run dev` (it reads `.dev.vars` 
 
 - The address counter starts at **1,000,000**, so the demo never hands out an address that another app using the
   same keys (a bot, a shop) has used. Change `FIRST_INDEX` in `src/worker.ts` if you like.
-- Each visitor (by IP) can make 10 orders a day, walletgate's built-in limit. The IP is only kept as a short hash.
+- The demo has no per-visitor order limit: it creates orders without a `customerId`, so walletgate's limit of 10 orders
+  per customer per day does not apply, and no IP address is stored, not even hashed. A real shop should pass its own
+  customer id.
 - There is no background watcher on Pages: the checkout page polls its order, and each poll checks the chain
   (at most once every 10 seconds per order). An order nobody watches is checked the next time someone opens it.
 - The payments are real. Collect them like any other walletgate payment, see
