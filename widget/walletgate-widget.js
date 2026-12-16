@@ -1,8 +1,19 @@
 (function (root) {
   "use strict";
 
-  var ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
-  var BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+  // Per error-correction level (ISO/IEC 18004 table 9): ECC codewords per block and number of blocks, by version.
+  var ECC_PER_BLOCK = {
+    M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+    Q: [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    H: [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+  };
+  var BLOCKS = {
+    M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+    Q: [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+    H: [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81],
+  };
+  // The two error-correction bits of the format information: M recovers ~15% of the code, Q ~25%, H ~30%.
+  var ECC_FORMAT = { M: 0, Q: 3, H: 2 };
 
   function rawModules(ver) {
     var result = (16 * ver + 128) * ver + 64;
@@ -14,8 +25,8 @@
     return result;
   }
 
-  function dataCodewords(ver) {
-    return Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK[ver] * BLOCKS[ver];
+  function dataCodewords(ver, ecc) {
+    return Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK[ecc][ver] * BLOCKS[ecc][ver];
   }
 
   function gfMul(x, y) {
@@ -120,12 +131,14 @@
   function qr(text, options) {
     options = options || {};
     var bytes = utf8(text);
+    var level = options.ecc || "M";
+    if (!ECC_FORMAT.hasOwnProperty(level)) throw new Error("ecc must be M, Q or H");
     var ver = options.version || 0;
     if (!ver) {
-      for (ver = 1; ver <= 40; ver++) if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= dataCodewords(ver) * 8) break;
+      for (ver = 1; ver <= 40; ver++) if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= dataCodewords(ver, level) * 8) break;
       if (ver > 40) throw new Error("text too long for a QR code");
     }
-    var cap = dataCodewords(ver) * 8;
+    var cap = dataCodewords(ver, level) * 8;
     var bits = [];
     function put(value, len) { for (var i = len - 1; i >= 0; i--) bits.push((value >>> i) & 1); }
     put(4, 4);
@@ -137,8 +150,8 @@
     var data = [];
     for (var i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
 
-    var blocks = BLOCKS[ver];
-    var eccLen = ECC_PER_BLOCK[ver];
+    var blocks = BLOCKS[level][ver];
+    var eccLen = ECC_PER_BLOCK[level][ver];
     var raw = Math.floor(rawModules(ver) / 8);
     var shortBlocks = blocks - (raw % blocks);
     var shortLen = Math.floor(raw / blocks);
@@ -183,7 +196,7 @@
       });
     });
     function drawFormat(mask) {
-      var d = mask;
+      var d = (ECC_FORMAT[level] << 3) | mask;
       var rem = d;
       for (var n = 0; n < 10; n++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
       var f = ((d << 10) | rem) ^ 0x5412;
@@ -243,13 +256,96 @@
     return m;
   }
 
-  function qrSvg(text, px) {
-    var m = qr(text);
-    var size = m.length + 8;
-    var path = "";
-    for (var y = 0; y < m.length; y++) for (var x = 0; x < m.length; x++) if (m[y][x]) path += "M" + (x + 4) + " " + (y + 4) + "h1v1h-1z";
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + " " + size + '" width="' + (px || 200) + '" height="' + (px || 200) +
-      '" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="' + path + '" fill="#000"/></svg>';
+  // The square left blank for a logo, in modules: about 24% of the code's width, centred. Only used with ecc "H",
+  // which can rebuild up to 30% of the code, so the hidden ~6% leaves plenty of margin for a camera.
+  function qrLogoHole(n) {
+    var k = Math.round(n * 0.24);
+    if ((n - k) % 2) k++;
+    return { start: (n - k) / 2, size: k };
+  }
+
+  function roundedRect(x, y, w, r) {
+    return "M" + (x + r) + " " + y + "h" + (w - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + r + "v" + (w - 2 * r) +
+      "a" + r + " " + r + " 0 0 1 " + -r + " " + r + "h" + (2 * r - w) + "a" + r + " " + r + " 0 0 1 " + -r + " " + -r +
+      "v" + (2 * r - w) + "a" + r + " " + r + " 0 0 1 " + r + " " + -r + "z";
+  }
+
+  var gradients = 0;
+
+  // qrSvg(text, px) draws plain square modules. With opts.logo (an image URL) the code uses error correction H and
+  // shows the logo in the middle (opts.logoShape "circle", the default, or "square"); opts.style "rounded" (the default when there is a logo) draws soft dots and
+  // rounded corner eyes. opts.color is the dot colour, or two colours for a diagonal gradient; opts.eyeColor colours
+  // the three corner eyes and opts.background the light side. Cameras need contrast: keep the dots and eyes dark
+  // (about 4.5:1 or more against the background) and the background light.
+  function qrSvg(text, px, opts) {
+    opts = opts || {};
+    px = px || 200;
+    if (!opts.logo && !opts.style && !opts.ecc && !opts.color && !opts.eyeColor && !opts.background) {
+      var m0 = qr(text);
+      var size0 = m0.length + 8;
+      var path0 = "";
+      for (var y0 = 0; y0 < m0.length; y0++) for (var x0 = 0; x0 < m0.length; x0++) if (m0[y0][x0]) path0 += "M" + (x0 + 4) + " " + (y0 + 4) + "h1v1h-1z";
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size0 + " " + size0 + '" width="' + px + '" height="' + px +
+        '" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="' + path0 + '" fill="#000"/></svg>';
+    }
+    var m = qr(text, { ecc: opts.logo ? "H" : opts.ecc || "M" });
+    var n = m.length;
+    var size = n + 8;
+    var colors = [].concat(opts.color || "#000");
+    var background = opts.background || "#fff";
+    var eyeColor = opts.eyeColor || colors[0];
+    var rounded = opts.style !== "square";
+    var hole = opts.logo ? qrLogoHole(n) : null;
+    function inFinder(x, y) { return (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7); }
+    function inHole(x, y) { return hole && x >= hole.start && x < hole.start + hole.size && y >= hole.start && y < hole.start + hole.size; }
+    var dots = "";
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        if (!m[y][x] || inFinder(x, y) || inHole(x, y)) continue;
+        dots += rounded ? roundedRect(x + 4.05, y + 4.05, 0.9, 0.3) : "M" + (x + 4) + " " + (y + 4) + "h1v1h-1z";
+      }
+    }
+    var eyes = "";
+    [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (c) {
+      var ex = c[0] + 4;
+      var ey = c[1] + 4;
+      if (rounded) eyes += roundedRect(ex, ey, 7, 2.2) + roundedRect(ex + 1, ey + 1, 5, 1.5) + roundedRect(ex + 2, ey + 2, 3, 1);
+      else eyes += "M" + ex + " " + ey + "h7v7h-7zM" + (ex + 1) + " " + (ey + 1) + "v5h5v-5zM" + (ex + 2) + " " + (ey + 2) + "h3v3h-3z";
+    });
+    var fill = esc(colors[0]);
+    var defs = "";
+    if (colors.length > 1) {
+      var id = "wg-qr-grad-" + ++gradients;
+      defs = '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + esc(colors[0]) +
+        '"/><stop offset="1" stop-color="' + esc(colors[1]) + '"/></linearGradient></defs>';
+      fill = "url(#" + id + ")";
+    }
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + " " + size + '" width="' + px + '" height="' + px +
+      '" role="img" aria-label="QR code">' + defs + '<rect width="100%" height="100%" fill="' + esc(background) + '"/>' +
+      '<path d="' + dots + '" fill="' + fill + '"' + (rounded ? "" : ' shape-rendering="crispEdges"') + "/>" +
+      '<path d="' + eyes + '" fill="' + esc(eyeColor) + '" fill-rule="evenodd"/>';
+    if (hole) {
+      // The plate and the logo take the logo's own shape: a circle (the default) or, with logoShape "square", a rounded
+      // square, so a square logo fills its gap instead of being cut into a circle.
+      var square = opts.logoShape === "square";
+      var plateX = hole.start + 4 + 0.15;
+      var plateW = hole.size - 0.3;
+      var inset = 0.9;
+      var logoX = hole.start + 4 + inset;
+      var logoW = hole.size - 2 * inset;
+      var plate = square
+        ? '<rect x="' + plateX + '" y="' + plateX + '" width="' + plateW + '" height="' + plateW + '" rx="' + plateW * 0.24 + '"'
+        : '<circle cx="' + (plateX + plateW / 2) + '" cy="' + (plateX + plateW / 2) + '" r="' + plateW / 2 + '"';
+      svg += plate + ' fill="#fff" stroke="' + esc(eyeColor) + '" stroke-opacity=".18" stroke-width=".3"/>';
+      var clip = "wg-qr-clip-" + ++gradients;
+      var clipShape = square
+        ? '<rect x="' + logoX + '" y="' + logoX + '" width="' + logoW + '" height="' + logoW + '" rx="' + logoW * 0.22 + '"/>'
+        : '<circle cx="' + (logoX + logoW / 2) + '" cy="' + (logoX + logoW / 2) + '" r="' + logoW / 2 + '"/>';
+      svg += '<clipPath id="' + clip + '">' + clipShape + "</clipPath>" +
+        '<image href="' + esc(opts.logo) + '" x="' + logoX + '" y="' + logoX + '" width="' + logoW + '" height="' + logoW +
+        '" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>';
+    }
+    return svg + "</svg>";
   }
 
   var TEXT = {
@@ -262,6 +358,11 @@
     copy: "Copy",
     copied: "Copied",
     openWallet: "Open in wallet",
+    qrLink: "Payment link",
+    qrAddress: "Address only",
+    qrLinkHint: "Wallet apps fill in the network, coin and amount from this code. Paying from an exchange app? Choose Address only.",
+    qrAddressHint: "For exchange apps and others that can't read payment links. Pick the network and enter the amount yourself.",
+    qrAddressMemoHint: "For exchange apps and others that can't read payment links. Pick the network, then enter the amount and the memo yourself.",
     explorer: "View on explorer",
     left: "Time left",
     exchange: "Paying from an exchange? The amount that arrives must be at least the amount above, so add the withdrawal fee.",
@@ -296,7 +397,11 @@
     ".walletgate button{margin-top:4px;border:1px solid #d0d4da;background:#f6f8fa;border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit;font-size:13px}" +
     ".walletgate .sp-warn{background:#fff8c5;border:1px solid #d4a72c;border-radius:6px;padding:8px;font-size:13px}" +
     ".walletgate .sp-qr{text-align:center}.walletgate .sp-status{font-weight:600}.walletgate .sp-small{font-size:13px;color:#57606a}" +
-    ".walletgate a{color:#0969da}";
+    ".walletgate a{color:#0969da}" +
+    ".walletgate .sp-qr-mode{display:inline-flex;gap:2px;margin-top:8px;padding:2px;border-radius:8px;background:#f6f8fa}" +
+    ".walletgate .sp-qr-mode button{margin:0;border:0;background:none;padding:3px 10px}" +
+    ".walletgate .sp-qr-mode button[aria-pressed=true]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}" +
+    ".walletgate .sp-qr-hint{font-size:12px;color:#57606a;margin-top:4px}";
 
   function mount(target, options) {
     var el = typeof target === "string" ? document.querySelector(target) : target;
@@ -313,6 +418,9 @@
     var timer = null;
     var ticker = null;
     var stopped = false;
+    // "link" shows payment_uri (network, coin and amount filled in for wallets that read it); "address" shows the bare
+    // address, for apps that refuse payment links they don't understand.
+    var qrMode = "link";
 
     function copyButton(value) {
       return '<button type="button" data-copy="' + esc(value) + '">' + esc(t.copy) + "</button>";
@@ -326,27 +434,41 @@
       var o = order;
       var open = o.status === "waiting" || o.status === "confirming";
       var memoLabel = o.memo_kind === "destination_tag" ? t.tag : t.memo;
-      var html = '<div class="walletgate"><h3>' + esc(o.amount) + " " + esc(o.symbol) + "</h3>";
+      var html = '<div class="walletgate sp-' + esc(o.status) + '"><h3>' + esc(o.amount) + " " + esc(o.symbol) + "</h3>";
       if (open) {
-        html += '<div class="sp-row"><div class="sp-label">' + esc(t.network) + "</div>" + esc(o.chain_name) + "</div>";
-        html += '<div class="sp-row"><div class="sp-label">' + esc(t.send) + "</div><code>" + esc(o.amount) + "</code>" + copyButton(o.amount) + "</div>";
-        html += '<div class="sp-row"><div class="sp-label">' + esc(t.to) + "</div><code>" + esc(o.address) + "</code>" + copyButton(o.address) + "</div>";
+        html += '<div class="sp-row sp-network"><div class="sp-label">' + esc(t.network) + "</div>" + esc(o.chain_name) + "</div>";
+        html += '<div class="sp-row sp-amount"><div class="sp-label">' + esc(t.send) + "</div><code>" + esc(o.amount) + "</code>" + copyButton(o.amount) + "</div>";
+        html += '<div class="sp-row sp-address"><div class="sp-label">' + esc(t.to) + "</div><code>" + esc(o.address) + "</code>" + copyButton(o.address) + "</div>";
         if (o.memo) {
-          html += '<div class="sp-row"><div class="sp-label">' + esc(memoLabel) + "</div><code>" + esc(o.memo) + "</code>" + copyButton(o.memo) +
+          html += '<div class="sp-row sp-memo"><div class="sp-label">' + esc(memoLabel) + "</div><code>" + esc(o.memo) + "</code>" + copyButton(o.memo) +
             '<div class="sp-warn">' + esc(t.memoWarn) + "</div></div>";
         }
         if (o.status === "waiting") {
           try {
-            html += '<div class="sp-row sp-qr">' + qrSvg(o.payment_uri || o.address, options.qrSize || 200) + "</div>";
+            var logo = typeof options.qrLogo === "function" ? options.qrLogo(o) : options.qrLogo;
+            var look = logo || options.qrStyle || options.qrColor || options.qrEyeColor || options.qrBackground
+              ? { logo: logo, logoShape: options.qrLogoShape, style: options.qrStyle, color: options.qrColor, eyeColor: options.qrEyeColor,
+                background: options.qrBackground }
+              : undefined;
+            var hasLink = o.payment_uri && o.payment_uri !== o.address;
+            var showLink = hasLink && qrMode === "link";
+            html += '<div class="sp-row sp-qr">' + qrSvg(showLink ? o.payment_uri : o.address, options.qrSize || 200, look);
+            if (hasLink) {
+              html += '<div class="sp-qr-mode" role="group">' +
+                '<button type="button" data-qr="link" aria-pressed="' + showLink + '">' + esc(t.qrLink) + "</button>" +
+                '<button type="button" data-qr="address" aria-pressed="' + !showLink + '">' + esc(t.qrAddress) + "</button></div>" +
+                '<div class="sp-qr-hint">' + esc(showLink ? t.qrLinkHint : o.memo ? t.qrAddressMemoHint : t.qrAddressHint) + "</div>";
+            }
+            html += "</div>";
           } catch (e) {}
         }
-        if (o.wallet_url) html += '<div class="sp-row"><a href="' + esc(o.wallet_url) + '" target="_blank" rel="noopener">' + esc(t.openWallet) + "</a></div>";
-        if (o.remaining) html += '<div class="sp-row sp-warn">' + fill(t.received, { got: o.received_amount, left: o.remaining, symbol: o.symbol }) + "</div>";
-        html += '<div class="sp-row sp-small">' + fill(t.only, { symbol: o.symbol, chain: o.chain_name }) + " " + esc(t.exchange) + "</div>";
-        html += '<div class="sp-row sp-small">' + esc(t.left) + ': <span data-countdown></span></div>';
+        if (o.wallet_url) html += '<div class="sp-row sp-wallet"><a href="' + esc(o.wallet_url) + '" target="_blank" rel="noopener">' + esc(t.openWallet) + "</a></div>";
+        if (o.remaining) html += '<div class="sp-row sp-warn sp-partial">' + fill(t.received, { got: o.received_amount, left: o.remaining, symbol: o.symbol }) + "</div>";
+        html += '<div class="sp-row sp-small sp-notes">' + fill(t.only, { symbol: o.symbol, chain: o.chain_name }) + " " + esc(t.exchange) + "</div>";
+        html += '<div class="sp-row sp-small sp-timer">' + esc(t.left) + ': <span data-countdown></span></div>';
       }
       html += '<div class="sp-row sp-status">' + fill(t.status[o.status] || o.status, { eta: o.eta }) + "</div>";
-      if (o.explorer_url) html += '<div class="sp-row sp-small"><a href="' + esc(o.explorer_url) + '" target="_blank" rel="noopener">' + esc(t.explorer) + "</a></div>";
+      if (o.explorer_url) html += '<div class="sp-row sp-small sp-explorer"><a href="' + esc(o.explorer_url) + '" target="_blank" rel="noopener">' + esc(t.explorer) + "</a></div>";
       html += "</div>";
       el.innerHTML = html;
       tick();
@@ -363,6 +485,14 @@
     }
 
     el.addEventListener("click", function (event) {
+      var mode = event.target.closest && event.target.closest("[data-qr]");
+      if (mode) {
+        qrMode = mode.getAttribute("data-qr");
+        render();
+        var again = el.querySelector('[data-qr="' + qrMode + '"]');
+        if (again) again.focus();
+        return;
+      }
       var button = event.target.closest && event.target.closest("[data-copy]");
       if (!button) return;
       var value = button.getAttribute("data-copy");
@@ -414,7 +544,7 @@
     };
   }
 
-  var api = { mount: mount, qr: qr, qrSvg: qrSvg, text: TEXT };
+  var api = { mount: mount, qr: qr, qrSvg: qrSvg, qrLogoHole: qrLogoHole, text: TEXT };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.WalletgateWidget = api;
 })(typeof self !== "undefined" ? self : this);
